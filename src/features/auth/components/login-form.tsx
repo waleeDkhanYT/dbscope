@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { PasswordInput } from "@/components/ui/password-input";
 import { authClient } from "@/features/auth/client";
 import { resolveAuthFlowStep } from "@/features/auth/flow";
 import { loginSchema } from "@/features/auth/schemas";
@@ -56,6 +57,7 @@ export function LoginForm() {
           banned: Boolean(user?.banned),
           mustChangePassword: Boolean(user?.mustChangePassword),
           twoFactorEnabled: Boolean(user?.twoFactorEnabled),
+          role: user?.role,
         });
 
         router.replace(nextStep.redirectTo);
@@ -108,10 +110,9 @@ export function LoginForm() {
 
       <div className="space-y-1.5">
         <Label htmlFor="login-password">Password</Label>
-        <Input
+        <PasswordInput
           id="login-password"
           name="password"
-          type="password"
           autoComplete="current-password"
           required
           disabled={isPending}

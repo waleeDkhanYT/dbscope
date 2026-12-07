@@ -21,6 +21,7 @@ async function SetupSecurityGate() {
     banned: Boolean(session.user.banned),
     mustChangePassword: Boolean(session.user.mustChangePassword),
     twoFactorEnabled: Boolean(session.user.twoFactorEnabled),
+    role: session.user.role,
   });
 
   if (nextStep.redirectTo !== "/setup-security") {
@@ -28,11 +29,14 @@ async function SetupSecurityGate() {
   }
 
   return (
-    <div className="rounded-[6px] border border-border bg-surface p-6">
-      <SetupSecurityFlow
-        initialStep={nextStep.securityStep}
-        userEmail={session.user.email}
-      />
+    <div className="mx-auto w-full max-w-md px-4 pt-10">
+      <div className="rounded-[6px] border border-border bg-surface p-6">
+        <SetupSecurityFlow
+          initialStep={nextStep.securityStep}
+          userEmail={session.user.email}
+          userRole={session.user.role}
+        />
+      </div>
     </div>
   );
 }

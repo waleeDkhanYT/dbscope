@@ -1,0 +1,13 @@
+services:
+  postgres-dev:
+    image: postgres:16-alpine
+    container_name: dbscope-postgres-dev
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: dbscope_dev
+      POSTGRES_PASSWORD: dbscope_dev_password
+      POSTGRES_DB: dbscope_sample
+    ports:
+      - "5432:5432"
+    volumes:
+      - ./scripts/dev-postgres-init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro

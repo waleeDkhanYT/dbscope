@@ -1,3 +1,4 @@
+import { createHmac } from "node:crypto";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { APIError, createAuthMiddleware, getIP } from "better-auth/api";
@@ -20,6 +21,13 @@ const SESSION_UPDATE_AGE_SECONDS = 60 * 30; // 30 minutes
 const MIN_FAILED_SIGNIN_MS = 250;
 
 const isProduction = process.env.NODE_ENV === "production";
+
+function hashAuditValue(domain: string, value: string): string {
+  return createHmac("sha256", env.AUDIT_HASH_PEPPER)
+    .update(`${domain}:${value.trim().toLowerCase()}`)
+    .digest("hex")
+    .slice(0, 32);
+}
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -104,6 +112,17 @@ export const auth = betterAuth({
         const ip = getIP(ctx.request ?? new Request(env.BETTER_AUTH_URL), ctx.context.options) ?? "unknown";
 
         if (email && (await isLoginLocked(ip, email))) {
+          await db
+            .insert(schema.auditLog)
+            .values({
+              actorUserId: null,
+              action: "auth.login.locked",
+              targetUserId: null,
+              metadata: {},
+              ipHash: hashAuditValue("ip", ip),
+              userAgentHash: null,
+            })
+            .catch(() => {});
           throw new APIError("TOO_MANY_REQUESTS", {
             message: "Invalid credentials",
           });
@@ -178,6 +197,17 @@ export const auth = betterAuth({
         if (failed) {
           if (attempt?.email) {
             await recordFailedLogin(attempt.ip, attempt.email);
+            await db
+              .insert(schema.auditLog)
+              .values({
+                actorUserId: null,
+                action: "auth.login.failed",
+                targetUserId: null,
+                metadata: {},
+                ipHash: hashAuditValue("ip", attempt.ip),
+                userAgentHash: null,
+              })
+              .catch(() => {});
           }
           const elapsed = attempt ? Date.now() - attempt.startedAt : 0;
           if (elapsed < MIN_FAILED_SIGNIN_MS) {
