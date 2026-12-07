@@ -24,13 +24,21 @@ export interface ParsedPostgresConfig {
   database: string;
   user: string;
   password: string;
-  sslmode: "require" | "verify-full" | "verify-ca";
-  rejectUnauthorized: true;
+  sslmode: "require" | "verify-full" | "verify-ca" | "disable";
+  rejectUnauthorized: boolean;
   connectTimeoutSeconds: number;
   channelBinding?: "require" | "prefer" | "disable";
 }
 
-export function parsePostgresUri(rawUri: string): ParsedPostgresConfig {
+export interface ParsePostgresOptions {
+  allowLocalDev?: boolean;
+}
+
+export function parsePostgresUri(
+  rawUri: string,
+  options?: ParsePostgresOptions
+): ParsedPostgresConfig {
+  const allowLocalDev = options?.allowLocalDev === true;
   assertBasicUriSafety(rawUri);
   const { scheme, hostPortPart } = extractRawAuthority(rawUri);
 
@@ -51,7 +59,10 @@ export function parsePostgresUri(rawUri: string): ParsedPostgresConfig {
     throw new UriValidationError("Unix socket hosts are not allowed.");
   }
 
-  const host = validateRawHostname(rawHost);
+  const host =
+    allowLocalDev && rawHost.toLowerCase() === "localhost"
+      ? "localhost"
+      : validateRawHostname(rawHost);
   const port = parseStrictPort(rawPort, 5432);
 
   let parsed: URL;
@@ -73,7 +84,8 @@ export function parsePostgresUri(rawUri: string): ParsedPostgresConfig {
   }
   const database = decodeCredentialPart(rawPath, "name");
 
-  let sslmode: "require" | "verify-full" | "verify-ca" = "verify-full";
+  let sslmode: "require" | "verify-full" | "verify-ca" | "disable" =
+    "verify-full";
   let connectTimeoutSeconds = 10;
   let channelBinding: "require" | "prefer" | "disable" | undefined;
 
@@ -83,10 +95,13 @@ export function parsePostgresUri(rawUri: string): ParsedPostgresConfig {
     }
     if (key === "sslmode") {
       const normalized = value.toLowerCase();
-      if (!ALLOWED_SSL_MODES.has(normalized)) {
+      if (allowLocalDev && normalized === "disable") {
+        sslmode = "disable";
+      } else if (ALLOWED_SSL_MODES.has(normalized)) {
+        sslmode = normalized as "require" | "verify-full" | "verify-ca";
+      } else {
         throw new UriValidationError("Unsupported sslmode value.");
       }
-      sslmode = normalized as "require" | "verify-full" | "verify-ca";
     } else if (key === "channel_binding") {
       const normalized = value.toLowerCase();
       if (!ALLOWED_CHANNEL_BINDING.has(normalized)) {
@@ -111,7 +126,7 @@ export function parsePostgresUri(rawUri: string): ParsedPostgresConfig {
     user,
     password,
     sslmode,
-    rejectUnauthorized: true,
+    rejectUnauthorized: sslmode !== "disable",
     connectTimeoutSeconds,
     ...(channelBinding ? { channelBinding } : {}),
   };

@@ -91,3 +91,15 @@ export async function requireReadyUser(
 
   return session;
 }
+
+export async function requireReadySuperAdmin(
+  requestHeaders?: Headers
+): Promise<AuthSession> {
+  const session = await requireReadyUser(requestHeaders);
+
+  if (session.user.role !== "super_admin") {
+    throw new AuthGuardError(403, "FORBIDDEN", "Insufficient permissions.");
+  }
+
+  return session;
+}

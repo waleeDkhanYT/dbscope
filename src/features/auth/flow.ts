@@ -4,6 +4,7 @@ export interface AuthFlowInput {
   banned: boolean;
   mustChangePassword: boolean;
   twoFactorEnabled: boolean;
+  role?: string | null;
 }
 
 export type AuthFlowStep =
@@ -19,7 +20,7 @@ export type AuthFlowStep =
       redirectTo: "/setup-security";
       securityStep: 2;
     }
-  | { step: "ready"; redirectTo: "/inspector" };
+  | { step: "ready"; redirectTo: "/inspector" | "/admin" };
 
 export function resolveAuthFlowStep(state: AuthFlowInput): AuthFlowStep {
   if (!state.isAuthenticated) {
@@ -49,5 +50,8 @@ export function resolveAuthFlowStep(state: AuthFlowInput): AuthFlowStep {
     };
   }
 
-  return { step: "ready", redirectTo: "/inspector" };
+  return {
+    step: "ready",
+    redirectTo: state.role === "super_admin" ? "/admin" : "/inspector",
+  };
 }

@@ -24,6 +24,7 @@ async function TwoFactorGate() {
       banned: Boolean(session.user.banned),
       mustChangePassword: Boolean(session.user.mustChangePassword),
       twoFactorEnabled: Boolean(session.user.twoFactorEnabled),
+      role: session.user.role,
     });
     if (nextStep.redirectTo !== "/two-factor") {
       redirect(nextStep.redirectTo);
@@ -33,8 +34,10 @@ async function TwoFactorGate() {
   }
 
   return (
-    <div className="rounded-[6px] border border-border bg-surface p-6">
-      <TwoFactorForm />
+    <div className="mx-auto w-full max-w-md px-4 pt-10">
+      <div className="rounded-[6px] border border-border bg-surface p-6">
+        <TwoFactorForm />
+      </div>
     </div>
   );
 }

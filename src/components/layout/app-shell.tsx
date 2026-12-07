@@ -1,5 +1,6 @@
 import * as React from "react";
 import Link from "next/link";
+import { MobileSidebarTrigger } from "@/components/layout/mobile-sidebar-trigger";
 import {
   ThemeToggle,
   type ThemePreference,
@@ -24,7 +25,8 @@ export function AppShell({
   return (
     <div className="flex min-h-screen flex-col bg-background text-foreground">
       <header className="flex h-12 shrink-0 items-center justify-between border-b border-border bg-surface px-4">
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2.5">
+          {sidebar ? <MobileSidebarTrigger sidebar={sidebar} /> : null}
           <Link
             href="/"
             className="font-mono text-sm font-semibold tracking-tight text-foreground focus-visible:rounded-[4px] focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"

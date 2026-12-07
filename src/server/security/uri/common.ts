@@ -120,6 +120,7 @@ export function validateRawHostname(rawHost: string): string {
       label.length > 63 ||
       label.startsWith("-") ||
       label.endsWith("-") ||
+      label.startsWith("xn--") ||
       !/^[a-z0-9-]+$/.test(label)
     ) {
       throw new UriValidationError("Target hostname contains invalid labels.");

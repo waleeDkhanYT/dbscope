@@ -33,11 +33,21 @@ const introspectionIpLimiter = new Ratelimit({
   prefix: "dbscope:rl:introspect:ip",
 });
 
-const introspectionDailyLimiter = new Ratelimit({
-  redis,
-  limiter: Ratelimit.fixedWindow(50, "24 h"),
-  prefix: "dbscope:rl:introspect:daily",
-});
+const dailyLimiterCache = new Map<number, Ratelimit>();
+
+function getDailyLimiter(dailyLimit: number): Ratelimit {
+  const normalized = Math.max(1, Math.floor(dailyLimit));
+  let limiter = dailyLimiterCache.get(normalized);
+  if (!limiter) {
+    limiter = new Ratelimit({
+      redis,
+      limiter: Ratelimit.fixedWindow(normalized, "24 h"),
+      prefix: "dbscope:rl:introspect:daily",
+    });
+    dailyLimiterCache.set(normalized, limiter);
+  }
+  return limiter;
+}
 
 const adminUserLimiter = new Ratelimit({
   redis,
@@ -77,11 +87,11 @@ export async function enforceRateLimit(params: {
       return;
     }
 
-    const dailyRate = Math.max(1, params.dailyIntrospectionLimit ?? 50);
+    const dailyLimit = Math.max(1, Math.floor(params.dailyIntrospectionLimit ?? 50));
     const [userRes, ipRes, dailyRes] = await Promise.all([
       introspectionUserLimiter.limit(params.userId),
       introspectionIpLimiter.limit(params.ipHash),
-      introspectionDailyLimiter.limit(params.userId, { rate: dailyRate }),
+      getDailyLimiter(dailyLimit).limit(params.userId),
     ]);
 
     if (!userRes.success) {

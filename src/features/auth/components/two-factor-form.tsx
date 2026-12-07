@@ -57,6 +57,7 @@ export function TwoFactorForm() {
           banned: Boolean(user?.banned),
           mustChangePassword: Boolean(user?.mustChangePassword),
           twoFactorEnabled: Boolean(user?.twoFactorEnabled),
+          role: user?.role,
         });
 
         router.replace(nextStep.redirectTo);
@@ -137,7 +138,7 @@ export function TwoFactorForm() {
             setCode("");
             setError(null);
           }}
-          className="text-muted-foreground underline-offset-4 hover:text-foreground hover:underline focus-visible:rounded-[4px] focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
+          className="cursor-pointer text-muted-foreground underline-offset-4 hover:text-foreground hover:underline focus-visible:rounded-[4px] focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
         >
           {mode === "totp"
             ? "Use a backup code instead"
@@ -148,7 +149,7 @@ export function TwoFactorForm() {
           type="button"
           disabled={isPending}
           onClick={handleBackToLogin}
-          className="text-muted-foreground underline-offset-4 hover:text-foreground hover:underline focus-visible:rounded-[4px] focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
+          className="cursor-pointer text-muted-foreground underline-offset-4 hover:text-foreground hover:underline focus-visible:rounded-[4px] focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
         >
           Back to sign in
         </button>

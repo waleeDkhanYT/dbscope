@@ -14,8 +14,8 @@ async function AuthLayoutShell({ children }: { children: React.ReactNode }) {
         : "system";
 
   return (
-    <AppShell initialTheme={initialTheme} className="flex items-start pt-10">
-      <div className="w-full max-w-md">{children}</div>
+    <AppShell initialTheme={initialTheme} className="p-0 md:p-0">
+      {children}
     </AppShell>
   );
 }

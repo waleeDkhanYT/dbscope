@@ -26,6 +26,7 @@ export {
 export {
   HostPolicyError,
   assertKillSwitchDisabled,
+  isPrivateHostOverrideEnabled,
   isPublicIpAddress,
   matchesAllowedSuffix,
   resolveAndValidateHost,
@@ -42,5 +43,6 @@ export {
 } from "./uri/parse-mongo";
 export {
   parsePostgresUri,
+  type ParsePostgresOptions,
   type ParsedPostgresConfig,
 } from "./uri/parse-postgres";

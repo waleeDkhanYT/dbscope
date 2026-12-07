@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { PasswordInput } from "@/components/ui/password-input";
 import { authClient } from "@/features/auth/client";
 import { changePasswordSchema, totpCodeSchema } from "@/features/auth/schemas";
 
@@ -28,9 +29,11 @@ function extractTotpSecret(totpUri: string): string {
 export function SetupSecurityFlow({
   initialStep,
   userEmail,
+  userRole,
 }: {
   initialStep: 1 | 2;
   userEmail: string;
+  userRole?: string | null;
 }) {
   const router = useRouter();
   const [phase, setPhase] = React.useState<SetupPhase>(
@@ -221,9 +224,9 @@ export function SetupSecurityFlow({
 
   const handleFinish = React.useCallback(() => {
     setBackupCodes([]);
-    router.replace("/inspector");
+    router.replace(userRole === "super_admin" ? "/admin" : "/inspector");
     router.refresh();
-  }, [router]);
+  }, [router, userRole]);
 
   const manualSecret = React.useMemo(
     () => (totpUri ? extractTotpSecret(totpUri) : ""),
@@ -270,10 +273,9 @@ export function SetupSecurityFlow({
 
           <div className="space-y-1.5">
             <Label htmlFor="current-password">Current password</Label>
-            <Input
+            <PasswordInput
               id="current-password"
               name="currentPassword"
-              type="password"
               autoComplete="current-password"
               required
               disabled={isPending}
@@ -284,10 +286,9 @@ export function SetupSecurityFlow({
 
           <div className="space-y-1.5">
             <Label htmlFor="new-password">New password</Label>
-            <Input
+            <PasswordInput
               id="new-password"
               name="newPassword"
-              type="password"
               autoComplete="new-password"
               required
               minLength={12}
@@ -304,10 +305,9 @@ export function SetupSecurityFlow({
 
           <div className="space-y-1.5">
             <Label htmlFor="confirm-password">Confirm new password</Label>
-            <Input
+            <PasswordInput
               id="confirm-password"
               name="confirmPassword"
-              type="password"
               autoComplete="new-password"
               required
               disabled={isPending}
@@ -329,9 +329,8 @@ export function SetupSecurityFlow({
           </p>
           <div className="space-y-1.5">
             <Label htmlFor="enable-2fa-password">Password</Label>
-            <Input
+            <PasswordInput
               id="enable-2fa-password"
-              type="password"
               autoComplete="current-password"
               required
               disabled={isPending}

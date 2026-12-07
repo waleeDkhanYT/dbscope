@@ -54,6 +54,14 @@ describe("parsePostgresUri", () => {
       "IPv4-mapped IPv6 loopback",
       `postgres://user:${SECRET_PASSWORD}@[::ffff:127.0.0.1]:5432/db`,
     ],
+    [
+      "IPv6 zone ID",
+      `postgres://user:${SECRET_PASSWORD}@[fe80::1%25eth0]:5432/db`,
+    ],
+    [
+      "IDNA punycode label",
+      `postgres://user:${SECRET_PASSWORD}@xn--n3h.neon.tech:5432/db`,
+    ],
     ["localhost", `postgres://user:${SECRET_PASSWORD}@localhost:5432/db`],
     [
       "trailing dot",

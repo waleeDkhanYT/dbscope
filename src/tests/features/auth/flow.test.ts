@@ -70,7 +70,7 @@ describe("resolveAuthFlowStep", () => {
     });
   });
 
-  it("allows ready users into /inspector", () => {
+  it("allows ready users into /inspector and ready super_admin into /admin", () => {
     expect(
       resolveAuthFlowStep({
         isAuthenticated: true,
@@ -80,5 +80,16 @@ describe("resolveAuthFlowStep", () => {
         twoFactorEnabled: true,
       })
     ).toEqual({ step: "ready", redirectTo: "/inspector" });
+
+    expect(
+      resolveAuthFlowStep({
+        isAuthenticated: true,
+        hasTwoFactorChallenge: false,
+        banned: false,
+        mustChangePassword: false,
+        twoFactorEnabled: true,
+        role: "super_admin",
+      })
+    ).toEqual({ step: "ready", redirectTo: "/admin" });
   });
 });

@@ -3,8 +3,8 @@ import { NextResponse } from "next/server";
 import type { z } from "zod";
 import {
   AuthGuardError,
+  requireReadySuperAdmin,
   requireReadyUser,
-  requireRole,
   type AppRole,
   type AuthSession,
 } from "@/server/auth";
@@ -16,7 +16,6 @@ import { OriginValidationError, assertSameOrigin } from "./origin";
 import { RateLimitError, enforceRateLimit, type RateLimitProfile } from "./ratelimit";
 import {
   getPublicErrorDetails,
-  redactSecrets,
   toErrorCode,
   type SecurityErrorCode,
 } from "./redact";
@@ -116,7 +115,7 @@ export function secureRoute<TSchema extends z.ZodTypeAny>(
 
       const session =
         options.roles.length === 1 && options.roles[0] === "super_admin"
-          ? await requireRole("super_admin", request.headers)
+          ? await requireReadySuperAdmin(request.headers)
           : await requireReadyUser(request.headers);
 
       if (
@@ -194,10 +193,10 @@ export function secureRoute<TSchema extends z.ZodTypeAny>(
       }
 
       const code = toErrorCode(err);
+      // Never log raw driver error messages; log only coarse error code and hashed IP.
       logger.warn("secure_route_error", {
         code,
         ipHash,
-        detail: redactSecrets(err),
       });
       return errorResponse(code);
     }

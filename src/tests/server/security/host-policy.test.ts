@@ -1,28 +1,37 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { resolve4Mock, resolve6Mock, resolveSrvMock, dbLimitMock } = vi.hoisted(
-  () => ({
-    resolve4Mock: vi.fn(),
-    resolve6Mock: vi.fn(),
-    resolveSrvMock: vi.fn(),
-    dbLimitMock: vi.fn(),
-  })
-);
-
-vi.mock("node:dns/promises", () => ({
-  resolve4: resolve4Mock,
-  resolve6: resolve6Mock,
-  resolveSrv: resolveSrvMock,
-}));
-
-vi.mock("@/env", () => ({
-  env: {
+const {
+  resolve4Mock,
+  resolve6Mock,
+  resolveCnameMock,
+  resolveSrvMock,
+  dbLimitMock,
+  envMock,
+} = vi.hoisted(() => ({
+  resolve4Mock: vi.fn(),
+  resolve6Mock: vi.fn(),
+  resolveCnameMock: vi.fn(),
+  resolveSrvMock: vi.fn(),
+  dbLimitMock: vi.fn(),
+  envMock: {
     AUDIT_HASH_PEPPER: "0123456789abcdef0123456789abcdef",
     ALLOWED_PG_HOST_SUFFIXES: [".neon.tech"],
     ALLOWED_MONGO_HOST_SUFFIXES: [".mongodb.net"],
     ALLOWED_PG_PORTS: [5432],
     ALLOWED_MONGO_PORTS: [27017],
+    ALLOW_PRIVATE_HOSTS_FOR_DEV: false,
   },
+}));
+
+vi.mock("node:dns/promises", () => ({
+  resolve4: resolve4Mock,
+  resolve6: resolve6Mock,
+  resolveCname: resolveCnameMock,
+  resolveSrv: resolveSrvMock,
+}));
+
+vi.mock("@/env", () => ({
+  env: envMock,
 }));
 
 vi.mock("@/server/db/client", () => ({
@@ -39,6 +48,7 @@ vi.mock("@/server/db/client", () => ({
 
 import {
   HostPolicyError,
+  isPrivateHostOverrideEnabled,
   isPublicIpAddress,
   matchesAllowedSuffix,
   resolveAndValidateHost,
@@ -49,6 +59,8 @@ describe("SSRF host policy", () => {
   beforeEach(() => {
     resolve4Mock.mockReset();
     resolve6Mock.mockReset();
+    resolveCnameMock.mockReset();
+    resolveCnameMock.mockRejectedValue(Object.assign(new Error("ENODATA"), { code: "ENODATA" }));
     resolveSrvMock.mockReset();
     dbLimitMock.mockReset();
     dbLimitMock.mockResolvedValue([]);
@@ -135,5 +147,55 @@ describe("SSRF host policy", () => {
     expect(map.get("shard-00.abc.mongodb.net")).toEqual([
       { address: "52.10.20.30", family: 4 },
     ]);
+  });
+
+  it("rejects DNS CNAME pointing to internal domain", async () => {
+    resolveCnameMock.mockResolvedValue(["metadata.google.internal."]);
+    resolve4Mock.mockResolvedValue(["3.14.15.92"]);
+    resolve6Mock.mockResolvedValue([]);
+
+    await expect(
+      resolveAndValidateHost("ep.neon.tech", [".neon.tech"], 5432, [5432])
+    ).rejects.toMatchObject({ code: "HOST_NOT_ALLOWED" });
+  });
+
+  it("rejects Mongo SRV pointing to private IP or disallowed suffix", async () => {
+    resolveSrvMock.mockResolvedValue([
+      { name: "evil.example.com.", port: 27017, priority: 0, weight: 0 },
+    ]);
+    await expect(
+      validateMongoTargets(true, [
+        { host: "cluster0.abc.mongodb.net", port: 27017 },
+      ])
+    ).rejects.toMatchObject({ code: "HOST_NOT_ALLOWED" });
+
+    resolveSrvMock.mockResolvedValue([
+      { name: "shard-00.abc.mongodb.net.", port: 27017, priority: 0, weight: 0 },
+    ]);
+    resolve4Mock.mockResolvedValue(["10.0.0.5"]);
+    resolve6Mock.mockResolvedValue([]);
+    await expect(
+      validateMongoTargets(true, [
+        { host: "cluster0.abc.mongodb.net", port: 27017 },
+      ])
+    ).rejects.toMatchObject({ code: "HOST_NOT_ALLOWED" });
+  });
+
+  it("hard-disables ALLOW_PRIVATE_HOSTS_FOR_DEV when NODE_ENV=production", () => {
+    const originalNodeEnv = process.env.NODE_ENV;
+    envMock.ALLOW_PRIVATE_HOSTS_FOR_DEV = true;
+    try {
+      (process.env as Record<string, string | undefined>).NODE_ENV =
+        "production";
+      expect(isPrivateHostOverrideEnabled()).toBe(false);
+
+      (process.env as Record<string, string | undefined>).NODE_ENV =
+        "development";
+      expect(isPrivateHostOverrideEnabled()).toBe(true);
+    } finally {
+      envMock.ALLOW_PRIVATE_HOSTS_FOR_DEV = false;
+      (process.env as Record<string, string | undefined>).NODE_ENV =
+        originalNodeEnv;
+    }
   });
 });

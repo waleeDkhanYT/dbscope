@@ -39,6 +39,12 @@ export const env = createEnv({
     ALLOWED_MONGO_HOST_SUFFIXES: commaSeparatedSuffixes(".mongodb.net"),
     ALLOWED_PG_PORTS: commaSeparatedPorts("5432"),
     ALLOWED_MONGO_PORTS: commaSeparatedPorts("27017"),
+    ALLOW_PRIVATE_HOSTS_FOR_DEV: z
+      .enum(["true", "false"])
+      .default("false")
+      .transform(
+        (value) => process.env.NODE_ENV !== "production" && value === "true"
+      ),
     TWO_FACTOR_ISSUER: z.string().min(1).default("dbscope"),
   },
   client: {},

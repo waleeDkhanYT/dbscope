@@ -1,5 +1,5 @@
 import "server-only";
-import { resolve4, resolve6, resolveSrv } from "node:dns/promises";
+import { resolve4, resolve6, resolveCname, resolveSrv } from "node:dns/promises";
 import { eq } from "drizzle-orm";
 import ipaddr from "ipaddr.js";
 import { env } from "@/env";
@@ -133,6 +133,14 @@ async function assertHostNotBlocklisted(hostname: string): Promise<void> {
   }
 }
 
+export function isPrivateHostOverrideEnabled(): boolean {
+  // Hard-disabled in production regardless of env configuration.
+  if (process.env.NODE_ENV === "production") {
+    return false;
+  }
+  return env.ALLOW_PRIVATE_HOSTS_FOR_DEV === true;
+}
+
 export async function resolveAndValidateHost(
   hostname: string,
   allowedSuffixes: readonly string[],
@@ -143,12 +151,44 @@ export async function resolveAndValidateHost(
     throw new HostPolicyError("HOST_NOT_ALLOWED", "Target port is not allowed.");
   }
 
-  if (!matchesAllowedSuffix(hostname, allowedSuffixes)) {
+  const devOverride = isPrivateHostOverrideEnabled();
+  if (!devOverride && !matchesAllowedSuffix(hostname, allowedSuffixes)) {
     throw new HostPolicyError("HOST_NOT_ALLOWED", "Target host is not allowed.");
   }
 
   await assertKillSwitchDisabled();
   await assertHostNotBlocklisted(hostname);
+
+  if (devOverride && hostname.toLowerCase() === "localhost") {
+    return [{ address: "127.0.0.1", family: 4 }];
+  }
+
+  if (!devOverride) {
+    // Reject CNAME chains targeting internal/private DNS zones.
+    try {
+      const cnames = await withTimeout(resolveCname(hostname), DNS_TIMEOUT_MS);
+      for (const rawCname of cnames) {
+        const cname = rawCname.replace(/\.$/, "").toLowerCase();
+        if (
+          cname === "localhost" ||
+          cname.endsWith(".localhost") ||
+          cname.endsWith(".internal") ||
+          cname.endsWith(".local") ||
+          cname.endsWith(".lan") ||
+          cname.endsWith(".home.arpa") ||
+          ipaddr.isValid(cname)
+        ) {
+          throw new HostPolicyError(
+            "HOST_NOT_ALLOWED",
+            "Target host CNAME points to a disallowed internal domain."
+          );
+        }
+      }
+    } catch (err) {
+      if (err instanceof HostPolicyError) throw err;
+      // ENODATA/ENOTFOUND when no CNAME exists is expected for A/AAAA records.
+    }
+  }
 
   const [v4Result, v6Result] = await Promise.allSettled([
     withTimeout(resolve4(hostname), DNS_TIMEOUT_MS),
@@ -167,13 +207,15 @@ export async function resolveAndValidateHost(
     throw new HostPolicyError("DNS_FAILED", "Unable to resolve target host.");
   }
 
-  // Reject if ANY resolved address is non-public (prevents partial-private DNS responses).
-  for (const entry of combined) {
-    if (!isPublicIpAddress(entry.address)) {
-      throw new HostPolicyError(
-        "HOST_NOT_ALLOWED",
-        "Target host resolves to a disallowed network range."
-      );
+  if (!devOverride) {
+    // Reject if ANY resolved address is non-public (prevents partial-private DNS responses).
+    for (const entry of combined) {
+      if (!isPublicIpAddress(entry.address)) {
+        throw new HostPolicyError(
+          "HOST_NOT_ALLOWED",
+          "Target host resolves to a disallowed network range."
+        );
+      }
     }
   }
 

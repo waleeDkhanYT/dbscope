@@ -34,6 +34,7 @@ async function ThemeHtml({ children }: { children: React.ReactNode }) {
   return (
     <html
       lang="en"
+      suppressHydrationWarning
       className={cn(
         ibmPlexSans.variable,
         ibmPlexMono.variable,
@@ -41,7 +42,10 @@ async function ThemeHtml({ children }: { children: React.ReactNode }) {
         "h-full"
       )}
     >
-      <body className="min-h-full bg-background font-sans text-foreground">
+      <body
+        suppressHydrationWarning
+        className="min-h-full bg-background font-sans text-foreground"
+      >
         {children}
       </body>
     </html>
@@ -54,9 +58,13 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       fallback={
         <html
           lang="en"
+          suppressHydrationWarning
           className={cn(ibmPlexSans.variable, ibmPlexMono.variable, "h-full")}
         >
-          <body className="min-h-full bg-background font-sans text-foreground">
+          <body
+            suppressHydrationWarning
+            className="min-h-full bg-background font-sans text-foreground"
+          >
             {children}
           </body>
         </html>
