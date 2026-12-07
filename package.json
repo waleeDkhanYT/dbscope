@@ -7,6 +7,12 @@
     "build": "cross-env NEXT_TEST_WASM_DIR=./node_modules/@next/swc-wasm-nodejs next build --webpack",
     "start": "next start",
     "lint": "eslint",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "format": "prettier --write .",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "drizzle-kit migrate",
+    "db:seed": "tsx scripts/seed-super-admin.ts",
     "typegen": "cross-env NEXT_TEST_WASM_DIR=./node_modules/@next/swc-wasm-nodejs next typegen"
   },
   "dependencies": {
