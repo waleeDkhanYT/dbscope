@@ -13,6 +13,18 @@ const commaSeparatedSuffixes = (defaultValue: string) =>
     )
     .pipe(z.array(z.string().min(1)).min(1));
 
+const commaSeparatedPorts = (defaultValue: string) =>
+  z
+    .string()
+    .default(defaultValue)
+    .transform((value) =>
+      value
+        .split(",")
+        .map((item) => Number.parseInt(item.trim(), 10))
+        .filter((port) => Number.isInteger(port) && port >= 1 && port <= 65535)
+    )
+    .pipe(z.array(z.number().int().min(1).max(65535)).min(1));
+
 export const env = createEnv({
   server: {
     DATABASE_URL: z.url(),
@@ -25,6 +37,8 @@ export const env = createEnv({
     UPSTASH_REDIS_REST_TOKEN: z.string().min(1),
     ALLOWED_PG_HOST_SUFFIXES: commaSeparatedSuffixes(".neon.tech"),
     ALLOWED_MONGO_HOST_SUFFIXES: commaSeparatedSuffixes(".mongodb.net"),
+    ALLOWED_PG_PORTS: commaSeparatedPorts("5432"),
+    ALLOWED_MONGO_PORTS: commaSeparatedPorts("27017"),
     TWO_FACTOR_ISSUER: z.string().min(1).default("dbscope"),
   },
   client: {},
