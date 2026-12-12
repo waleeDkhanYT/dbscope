@@ -10,6 +10,7 @@ export const POST = secureRoute({
   roles: ["user", "super_admin"],
   schema: mongoOverviewRequestSchema,
   rateLimit: "introspection",
+  auditAction: "inspector.mongo.overview",
   handler: async ({ session, input }) => {
     return introspectMongoOverview({
       uri: input.uri,
@@ -17,4 +18,11 @@ export const POST = secureRoute({
       userId: session.user.id,
     });
   },
+  auditMetadata: (res) => ({
+    engine: "mongo",
+    durationMs: res.durationMs,
+    collectionCount: res.collections.length,
+    databaseCount: res.databases.length,
+    warningCount: res.warnings.length,
+  }),
 });

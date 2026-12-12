@@ -1,27 +1,27 @@
 import * as React from "react";
 import type { Metadata } from "next";
-import { IBM_Plex_Mono, IBM_Plex_Sans } from "next/font/google";
+import { Inter, JetBrains_Mono } from "next/font/google";
 import { cookies } from "next/headers";
 import "@/env";
 import { cn } from "@/lib/utils";
 import "./globals.css";
 
-const ibmPlexSans = IBM_Plex_Sans({
+const inter = Inter({
   subsets: ["latin"],
-  weight: ["400", "500", "600"],
-  variable: "--font-ibm-plex-sans",
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-sans-ui",
   display: "swap",
 });
 
-const ibmPlexMono = IBM_Plex_Mono({
+const jetbrainsMono = JetBrains_Mono({
   subsets: ["latin"],
   weight: ["400", "500", "600"],
-  variable: "--font-ibm-plex-mono",
+  variable: "--font-mono-ui",
   display: "swap",
 });
 
 export const metadata: Metadata = {
-  title: "dbscope",
+  title: "dbscope — Read-only database inspector",
   description: "Read-only schema introspection for PostgreSQL and MongoDB.",
 };
 
@@ -36,15 +36,15 @@ async function ThemeHtml({ children }: { children: React.ReactNode }) {
       lang="en"
       suppressHydrationWarning
       className={cn(
-        ibmPlexSans.variable,
-        ibmPlexMono.variable,
+        inter.variable,
+        jetbrainsMono.variable,
         themeClass,
         "h-full"
       )}
     >
       <body
         suppressHydrationWarning
-        className="min-h-full bg-background font-sans text-foreground"
+        className="min-h-full bg-background font-sans text-foreground selection:bg-accent/20 selection:text-foreground"
       >
         {children}
       </body>
@@ -59,11 +59,11 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <html
           lang="en"
           suppressHydrationWarning
-          className={cn(ibmPlexSans.variable, ibmPlexMono.variable, "h-full")}
+          className={cn(inter.variable, jetbrainsMono.variable, "h-full")}
         >
           <body
             suppressHydrationWarning
-            className="min-h-full bg-background font-sans text-foreground"
+            className="min-h-full bg-background font-sans text-foreground selection:bg-accent/20 selection:text-foreground"
           >
             {children}
           </body>

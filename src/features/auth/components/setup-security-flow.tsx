@@ -281,6 +281,7 @@ export function SetupSecurityFlow({
               disabled={isPending}
               value={currentPassword}
               onChange={(e) => setCurrentPassword(e.target.value)}
+              placeholder="Enter current or temporary password"
             />
           </div>
 
@@ -296,6 +297,7 @@ export function SetupSecurityFlow({
               disabled={isPending}
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
+              placeholder="Minimum 12 characters"
             />
             <p className="text-xs text-muted-foreground">
               12 to 128 characters. Must differ from your email and temporary
@@ -313,6 +315,7 @@ export function SetupSecurityFlow({
               disabled={isPending}
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
+              placeholder="Re-enter your new password"
             />
           </div>
 
@@ -336,6 +339,7 @@ export function SetupSecurityFlow({
               disabled={isPending}
               value={enablePassword}
               onChange={(e) => setEnablePassword(e.target.value)}
+              placeholder="Enter your password"
             />
           </div>
           <Button type="submit" disabled={isPending} className="w-full">

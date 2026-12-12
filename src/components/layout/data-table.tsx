@@ -47,18 +47,18 @@ export function DataTable<T>({
   return (
     <div
       className={cn(
-        "overflow-hidden rounded-[6px] border border-border bg-surface",
+        "overflow-hidden rounded-xl border border-border bg-surface shadow-xs",
         className
       )}
     >
       <Table>
         <TableHeader>
-          <TableRow className="bg-muted/50 hover:bg-muted/50">
+          <TableRow className="border-b border-border bg-muted/40 hover:bg-muted/40">
             {columns.map((col) => (
               <TableHead
                 key={col.key}
                 className={cn(
-                  "h-9 px-3 text-xs font-medium text-muted-foreground",
+                  "h-10 px-4 text-xs font-semibold tracking-wide text-muted-foreground uppercase",
                   col.align === "right" ? "text-right" : "text-left",
                   col.className
                 )}
@@ -73,19 +73,22 @@ export function DataTable<T>({
             ? Array.from({ length: skeletonRowCount }).map((_, rowIndex) => (
                 <TableRow key={`skeleton-${rowIndex}`}>
                   {columns.map((col) => (
-                    <TableCell key={col.key} className="px-3 py-2">
-                      <Skeleton className="h-4 w-full max-w-[160px] rounded-[4px]" />
+                    <TableCell key={col.key} className="px-4 py-3">
+                      <Skeleton className="h-4 w-full max-w-[160px] rounded-md" />
                     </TableCell>
                   ))}
                 </TableRow>
               ))
             : rows.map((row, rowIndex) => (
-                <TableRow key={getRowKey(row, rowIndex)}>
+                <TableRow
+                  key={getRowKey(row, rowIndex)}
+                  className="transition-colors hover:bg-muted/30"
+                >
                   {columns.map((col) => (
                     <TableCell
                       key={col.key}
                       className={cn(
-                        "px-3 py-2 text-sm tabular-nums",
+                        "px-4 py-3 text-sm tabular-nums",
                         col.align === "right" ? "text-right" : "text-left",
                         col.className
                       )}

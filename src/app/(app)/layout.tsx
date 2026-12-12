@@ -1,10 +1,13 @@
 import * as React from "react";
 import { cookies } from "next/headers";
-import Link from "next/link";
 import { redirect } from "next/navigation";
-import { AppShell, type ThemePreference } from "@/components/layout";
+import {
+  AppShell,
+  UserAvatarMenu,
+  type ThemePreference,
+} from "@/components/layout";
 import { QueryProvider } from "@/components/layout/query-provider";
-import { LogoutButton } from "@/features/auth/components/logout-button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { AuthGuardError, requireReadyUser } from "@/server/auth";
 
 async function AuthenticatedAppShell({
@@ -42,20 +45,12 @@ async function AuthenticatedAppShell({
         initialTheme={initialTheme}
         className="p-0 md:p-0"
         userMenu={
-          <div className="flex items-center gap-2">
-            {session.user.role === "super_admin" ? (
-              <Link
-                href="/admin"
-                className="rounded-[4px] border border-border px-2 py-1 text-xs font-medium text-foreground hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
-              >
-                Admin
-              </Link>
-            ) : null}
-            <span className="hidden font-mono text-xs text-muted-foreground sm:inline">
-              {session.user.email}
-            </span>
-            <LogoutButton />
-          </div>
+          <UserAvatarMenu
+            name={session.user.name}
+            email={session.user.email}
+            role={session.user.role}
+            initialTheme={initialTheme}
+          />
         }
       >
         {children}
@@ -66,7 +61,16 @@ async function AuthenticatedAppShell({
 
 export default function AppGroupLayout({ children }: LayoutProps<"/">) {
   return (
-    <React.Suspense fallback={null}>
+    <React.Suspense
+      fallback={
+        <AppShell className="p-0 md:p-0">
+          <div className="mx-auto w-full max-w-3xl space-y-6 px-4 py-12">
+            <Skeleton className="mx-auto h-8 w-56 rounded-md" />
+            <Skeleton className="h-40 w-full rounded-2xl" />
+          </div>
+        </AppShell>
+      }
+    >
       <AuthenticatedAppShell>{children}</AuthenticatedAppShell>
     </React.Suspense>
   );

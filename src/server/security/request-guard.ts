@@ -11,6 +11,7 @@ import {
 import { db } from "@/server/db/client";
 import { auditLog } from "@/server/db/schema";
 import { logger } from "@/server/logger";
+import { extractClientIp, parseDeviceName } from "./client-info";
 import { hashIp, hashUserAgent } from "./hash";
 import { OriginValidationError, assertSameOrigin } from "./origin";
 import { RateLimitError, enforceRateLimit, type RateLimitProfile } from "./ratelimit";
@@ -27,26 +28,25 @@ export interface SecureRouteContext<TInput> {
   request: Request;
   session: AuthSession;
   input: TInput;
+  clientIp: string;
+  deviceName: string;
   ipHash: string;
   userAgentHash: string;
 }
 
-export interface SecureRouteOptions<TSchema extends z.ZodTypeAny> {
+export interface SecureRouteOptions<
+  TSchema extends z.ZodTypeAny,
+  TResult,
+> {
   roles: ReadonlyArray<AppRole>;
   schema: TSchema;
   rateLimit: RateLimitProfile;
   auditAction?: string;
-  handler: (ctx: SecureRouteContext<z.infer<TSchema>>) => Promise<unknown>;
-}
-
-function getClientIp(request: Request): string {
-  const forwarded = request.headers.get("x-forwarded-for");
-  if (forwarded) {
-    const first = forwarded.split(",")[0]?.trim();
-    if (first) return first;
-  }
-  const realIp = request.headers.get("x-real-ip")?.trim();
-  return realIp || "unknown";
+  auditMetadata?: (
+    result: NoInfer<TResult>,
+    input: z.infer<TSchema>
+  ) => Record<string, string | number | boolean | null>;
+  handler: (ctx: SecureRouteContext<z.infer<TSchema>>) => Promise<TResult>;
 }
 
 function jsonNoStore(
@@ -101,14 +101,27 @@ function errorResponse(code: SecurityErrorCode, retryAfter?: number) {
   );
 }
 
-export function secureRoute<TSchema extends z.ZodTypeAny>(
-  options: SecureRouteOptions<TSchema>
+export function secureRoute<
+  TSchema extends z.ZodTypeAny,
+  TResult,
+>(
+  options: SecureRouteOptions<TSchema, TResult>
 ): (request: Request) => Promise<NextResponse> {
   return async (request: Request) => {
-    const ipHash = hashIp(getClientIp(request));
+    const clientIp = extractClientIp(request.headers);
+    const deviceName = parseDeviceName(request.headers.get("user-agent"));
+    const ipHash = hashIp(clientIp);
     const userAgentHash = hashUserAgent(
       request.headers.get("user-agent") ?? "unknown"
     );
+    const requestPath = (() => {
+      try {
+        return new URL(request.url).pathname;
+      } catch {
+        return "/";
+      }
+    })();
+    let authenticatedUserId: string | null = null;
 
     try {
       assertSameOrigin(request);
@@ -117,6 +130,7 @@ export function secureRoute<TSchema extends z.ZodTypeAny>(
         options.roles.length === 1 && options.roles[0] === "super_admin"
           ? await requireReadySuperAdmin(request.headers)
           : await requireReadyUser(request.headers);
+      authenticatedUserId = session.user.id;
 
       if (
         session.user.role !== "super_admin" &&
@@ -138,6 +152,26 @@ export function secureRoute<TSchema extends z.ZodTypeAny>(
 
       const rawJson = await readBoundedJson(request);
       if (rawJson === null) {
+        if (options.auditAction) {
+          await db
+            .insert(auditLog)
+            .values({
+              actorUserId: session.user.id,
+              action: `${options.auditAction}.failed`,
+              metadata: {
+                status: "error",
+                errorCode: "INVALID_REQUEST",
+                reason: "invalid_json",
+                method: request.method,
+                path: requestPath,
+                ip: clientIp,
+                device: deviceName,
+              },
+              ipHash,
+              userAgentHash,
+            })
+            .catch(() => {});
+        }
         return jsonNoStore(
           { error: "INVALID_REQUEST", message: "Invalid JSON payload." },
           400
@@ -146,6 +180,26 @@ export function secureRoute<TSchema extends z.ZodTypeAny>(
 
       const parsed = options.schema.safeParse(rawJson);
       if (!parsed.success) {
+        if (options.auditAction) {
+          await db
+            .insert(auditLog)
+            .values({
+              actorUserId: session.user.id,
+              action: `${options.auditAction}.failed`,
+              metadata: {
+                status: "error",
+                errorCode: "INVALID_REQUEST",
+                reason: "validation_failed",
+                method: request.method,
+                path: requestPath,
+                ip: clientIp,
+                device: deviceName,
+              },
+              ipHash,
+              userAgentHash,
+            })
+            .catch(() => {});
+        }
         return jsonNoStore(
           { error: "INVALID_REQUEST", message: "Request validation failed." },
           400
@@ -156,15 +210,27 @@ export function secureRoute<TSchema extends z.ZodTypeAny>(
         request,
         session,
         input: parsed.data,
+        clientIp,
+        deviceName,
         ipHash,
         userAgentHash,
       });
 
       if (options.auditAction) {
+        const extraMeta = options.auditMetadata
+          ? options.auditMetadata(result, parsed.data)
+          : {};
         await db.insert(auditLog).values({
           actorUserId: session.user.id,
           action: options.auditAction,
-          metadata: { status: "success" },
+          metadata: {
+            status: "success",
+            method: request.method,
+            path: requestPath,
+            ip: clientIp,
+            device: deviceName,
+            ...extraMeta,
+          },
           ipHash,
           userAgentHash,
         });
@@ -172,6 +238,34 @@ export function secureRoute<TSchema extends z.ZodTypeAny>(
 
       return jsonNoStore(result, 200);
     } catch (err) {
+      if (options.auditAction) {
+        const failureCode =
+          err instanceof OriginValidationError
+            ? "ORIGIN_DENIED"
+            : err instanceof AuthGuardError
+              ? err.code
+              : err instanceof RateLimitError
+                ? err.code
+                : toErrorCode(err);
+        await db
+          .insert(auditLog)
+          .values({
+            actorUserId: authenticatedUserId,
+            action: `${options.auditAction}.failed`,
+            metadata: {
+              status: "error",
+              errorCode: failureCode,
+              method: request.method,
+              path: requestPath,
+              ip: clientIp,
+              device: deviceName,
+            },
+            ipHash,
+            userAgentHash,
+          })
+          .catch(() => {});
+      }
+
       if (err instanceof OriginValidationError) {
         return errorResponse("PERMISSION_DENIED");
       }

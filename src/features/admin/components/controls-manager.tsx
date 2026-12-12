@@ -166,6 +166,7 @@ export function ControlsManager({ state }: { state: AdminControlsState }) {
               max={1000}
               value={defaultQuotaInput}
               onChange={(e) => setDefaultQuotaInput(e.target.value)}
+              placeholder="50"
             />
           </div>
           <Button type="submit" size="sm" disabled={isPending}>

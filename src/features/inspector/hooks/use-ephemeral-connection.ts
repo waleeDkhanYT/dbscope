@@ -12,6 +12,10 @@ import {
   describeInspectorError,
   type CoarseErrorDisplay,
 } from "@/features/inspector/error-messages";
+import {
+  classifyClientUriError,
+  reportClientActivity,
+} from "@/features/inspector/report-activity";
 import type {
   MongoCollectionSchema,
   MongoSnapshot,
@@ -87,17 +91,31 @@ export function useEphemeralConnection() {
 
   const isConnected = summary !== null;
 
-  const clearAll = React.useCallback((reason?: string) => {
-    uriRef.current = "";
-    hiddenAtRef.current = null;
-    setSummary(null);
-    setPgSnapshot(null);
-    setMongoSnapshot(null);
-    setMongoCollectionSchemas({});
-    setError(null);
-    setIdleSecondsRemaining(IDLE_TIMEOUT_SECONDS);
-    setClearedReason(reason ?? null);
-  }, []);
+  const clearAll = React.useCallback(
+    (reason?: string) => {
+      if (summary !== null) {
+        reportClientActivity({
+          event: "inspector.session.cleared",
+          engine,
+          reason: reason?.includes("tab")
+            ? "hidden_tab_timeout"
+            : reason?.includes("inactivity")
+              ? "idle_timeout"
+              : "manual_clear",
+        });
+      }
+      uriRef.current = "";
+      hiddenAtRef.current = null;
+      setSummary(null);
+      setPgSnapshot(null);
+      setMongoSnapshot(null);
+      setMongoCollectionSchemas({});
+      setError(null);
+      setIdleSecondsRemaining(IDLE_TIMEOUT_SECONDS);
+      setClearedReason(reason ?? null);
+    },
+    [engine, summary]
+  );
 
   const setEngine = React.useCallback(
     (next: DatabaseEngine) => {
@@ -198,6 +216,11 @@ export function useEphemeralConnection() {
 
       const precheck = preValidateClientUri(engine, rawUri);
       if (!precheck.ok) {
+        reportClientActivity({
+          event: "inspector.uri.invalid",
+          engine,
+          reason: classifyClientUriError(engine, rawUri),
+        });
         setError({
           code: "INVALID_URI",
           title: "Invalid connection string",

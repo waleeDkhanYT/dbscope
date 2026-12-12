@@ -202,6 +202,7 @@ export function OwnSecurityManager({
               required
               value={currentPassword}
               onChange={(e) => setCurrentPassword(e.target.value)}
+              placeholder="Enter current password"
             />
           </div>
           <div className="space-y-1">
@@ -214,6 +215,7 @@ export function OwnSecurityManager({
               maxLength={128}
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
+              placeholder="Minimum 12 characters"
             />
           </div>
           <div className="space-y-1">
@@ -224,6 +226,7 @@ export function OwnSecurityManager({
               required
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
+              placeholder="Re-enter new password"
             />
           </div>
           <Button type="submit" size="sm" disabled={isPending}>

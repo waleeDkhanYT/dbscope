@@ -9,15 +9,19 @@ export interface EngineBadgeProps {
 }
 
 export function EngineBadge({ engine, className }: EngineBadgeProps) {
-  const label = engine === "postgres" ? "PG" : "MDB";
-  const accessibleName = engine === "postgres" ? "PostgreSQL" : "MongoDB";
+  const isPg = engine === "postgres";
+  const label = isPg ? "PG" : "MDB";
+  const accessibleName = isPg ? "PostgreSQL" : "MongoDB";
 
   return (
     <span
       aria-label={accessibleName}
       title={accessibleName}
       className={cn(
-        "inline-flex h-5 items-center rounded-[4px] border border-border bg-muted/60 px-1.5 font-mono text-[11px] font-semibold tracking-wide text-foreground",
+        "inline-flex h-6 items-center rounded-md border px-2 font-mono text-xs font-semibold tracking-wide",
+        isPg
+          ? "border-sky-500/25 bg-sky-500/10 text-sky-700 dark:text-sky-300"
+          : "border-emerald-500/25 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300",
         className
       )}
     >

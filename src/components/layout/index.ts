@@ -1,4 +1,9 @@
 export { AppShell, type AppShellProps } from "./app-shell";
+export {
+  BrandLogo,
+  BrandLogoMark,
+  type BrandLogoProps,
+} from "./brand-logo";
 export { CodeBlock, type CodeBlockProps } from "./code-block";
 export {
   DataTable,
@@ -19,3 +24,7 @@ export {
   type TypeBadgeCategory,
   type TypeBadgeProps,
 } from "./type-badge";
+export {
+  UserAvatarMenu,
+  type UserAvatarMenuProps,
+} from "./user-avatar-menu";

@@ -10,10 +10,19 @@ export const POST = secureRoute({
   roles: ["user", "super_admin"],
   schema: postgresInspectRequestSchema,
   rateLimit: "introspection",
+  auditAction: "inspector.postgres.run",
   handler: async ({ session, input }) => {
     return introspectPostgres({
       uri: input.uri,
       userId: session.user.id,
     });
   },
+  auditMetadata: (res) => ({
+    engine: "pg",
+    durationMs: res.durationMs,
+    schemaCount: res.schemas.length,
+    tableCount: res.tables.length,
+    relationCount: res.relations.length,
+    warningCount: res.warnings.length,
+  }),
 });

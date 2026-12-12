@@ -1,5 +1,6 @@
 import * as React from "react";
 import Link from "next/link";
+import { BrandLogo } from "@/components/layout/brand-logo";
 import { MobileSidebarTrigger } from "@/components/layout/mobile-sidebar-trigger";
 import {
   ThemeToggle,
@@ -24,19 +25,18 @@ export function AppShell({
 }: AppShellProps) {
   return (
     <div className="flex min-h-screen flex-col bg-background text-foreground">
-      <header className="flex h-12 shrink-0 items-center justify-between border-b border-border bg-surface px-4">
-        <div className="flex items-center gap-2.5">
+      <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center justify-between border-b border-border bg-surface/95 px-4 backdrop-blur-sm md:px-6">
+        <div className="flex items-center gap-3">
           {sidebar ? <MobileSidebarTrigger sidebar={sidebar} /> : null}
           <Link
             href="/"
-            className="font-mono text-sm font-semibold tracking-tight text-foreground focus-visible:rounded-[4px] focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
+            className="rounded-lg px-1 py-1 transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
           >
-            dbscope
+            <BrandLogo size="md" />
           </Link>
         </div>
-        <div className="flex items-center gap-2">
-          <ThemeToggle initialTheme={initialTheme} />
-          {userMenu}
+        <div className="flex items-center gap-2.5">
+          {userMenu ?? <ThemeToggle initialTheme={initialTheme} />}
         </div>
       </header>
 
@@ -44,12 +44,12 @@ export function AppShell({
         {sidebar ? (
           <aside
             aria-label="Sidebar"
-            className="hidden w-64 shrink-0 border-r border-border bg-surface md:block"
+            className="hidden w-64 shrink-0 border-r border-border bg-surface md:sticky md:top-14 md:block md:h-[calc(100vh-3.5rem)] md:overflow-y-auto"
           >
             {sidebar}
           </aside>
         ) : null}
-        <main className={cn("min-w-0 flex-1 p-4 md:p-6", className)}>
+        <main className={cn("min-w-0 flex-1 p-5 md:p-8", className)}>
           {children}
         </main>
       </div>

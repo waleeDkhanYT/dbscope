@@ -21,11 +21,18 @@ export function PasswordInput({
   const [visible, setVisible] = React.useState(false);
 
   return (
-    <div className="relative w-full">
+    <div
+      data-slot="password-input"
+      className={cn(
+        "flex h-10 w-full min-w-0 items-center rounded-lg border border-input bg-surface shadow-xs transition-all focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/25",
+        disabled && "cursor-not-allowed bg-muted opacity-50",
+        className
+      )}
+    >
       <Input
         type={visible ? "text" : "password"}
         disabled={disabled}
-        className={cn("pr-8", className)}
+        className="h-full flex-1 border-0 bg-transparent pr-2 shadow-none focus-visible:ring-0"
         {...props}
       />
       <button
@@ -34,12 +41,12 @@ export function PasswordInput({
         onClick={() => setVisible((prev) => !prev)}
         aria-label={visible ? hideLabel : showLabel}
         title={visible ? hideLabel : showLabel}
-        className="absolute top-1/2 right-1.5 flex size-6 -translate-y-1/2 cursor-pointer items-center justify-center rounded-[4px] text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50"
+        className="mr-1.5 flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50"
       >
         {visible ? (
-          <EyeOff className="size-3.5" aria-hidden="true" />
+          <EyeOff className="size-4" aria-hidden="true" />
         ) : (
-          <Eye className="size-3.5" aria-hidden="true" />
+          <Eye className="size-4" aria-hidden="true" />
         )}
       </button>
     </div>

@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
+import { BrandLogo } from "@/components/layout/brand-logo";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -73,27 +74,30 @@ export function LoginForm() {
   );
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4" noValidate>
-      <div className="space-y-1">
-        <h1 className="font-mono text-base font-semibold tracking-tight text-foreground">
-          dbscope
-        </h1>
-        <p className="text-sm text-muted-foreground">
-          Connection strings are used for a single request and are never stored.
-        </p>
+    <form onSubmit={handleSubmit} className="space-y-5" noValidate>
+      <div className="space-y-3">
+        <BrandLogo size="md" subtitle="Read-only database inspector" />
+        <div className="space-y-1">
+          <h2 className="text-xl font-semibold tracking-tight text-foreground">
+            Sign in to your account
+          </h2>
+          <p className="text-sm text-muted-foreground">
+            Enter your workspace email and password to continue.
+          </p>
+        </div>
       </div>
 
       {error ? (
         <div
           role="alert"
           aria-live="polite"
-          className="rounded-[4px] border border-danger/40 bg-surface px-3 py-2 text-sm text-danger"
+          className="rounded-lg border border-danger/35 bg-danger/8 px-3.5 py-2.5 text-sm text-danger"
         >
           {error}
         </div>
       ) : null}
 
-      <div className="space-y-1.5">
+      <div className="space-y-2">
         <Label htmlFor="login-email">Email</Label>
         <Input
           id="login-email"
@@ -108,7 +112,7 @@ export function LoginForm() {
         />
       </div>
 
-      <div className="space-y-1.5">
+      <div className="space-y-2">
         <Label htmlFor="login-password">Password</Label>
         <PasswordInput
           id="login-password"
@@ -118,15 +122,16 @@ export function LoginForm() {
           disabled={isPending}
           value={password}
           onChange={(e) => setPassword(e.target.value)}
+          placeholder="Enter your password"
         />
       </div>
 
-      <Button type="submit" disabled={isPending} className="w-full">
+      <Button type="submit" size="lg" disabled={isPending} className="w-full">
         {isPending ? "Signing in..." : "Sign in"}
       </Button>
 
-      <p className="text-xs text-muted-foreground">
-        Contact your administrator to reset your password.
+      <p className="text-center text-xs text-muted-foreground">
+        Need a password or 2FA reset? Contact your administrator.
       </p>
     </form>
   );

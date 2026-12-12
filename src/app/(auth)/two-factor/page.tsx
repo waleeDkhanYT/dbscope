@@ -1,6 +1,7 @@
 import * as React from "react";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { BrandLogo } from "@/components/layout";
 import { TwoFactorForm } from "@/features/auth/components/two-factor-form";
 import { resolveAuthFlowStep } from "@/features/auth/flow";
 import { auth } from "@/server/auth";
@@ -34,8 +35,9 @@ async function TwoFactorGate() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-md px-4 pt-10">
-      <div className="rounded-[6px] border border-border bg-surface p-6">
+    <div className="flex min-h-[calc(100vh-3.5rem)] items-center justify-center px-4 py-12">
+      <div className="w-full max-w-md space-y-6 rounded-2xl border border-border bg-surface p-8 shadow-sm">
+        <BrandLogo size="md" subtitle="Two-factor verification" />
         <TwoFactorForm />
       </div>
     </div>

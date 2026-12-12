@@ -23,6 +23,7 @@ import {
   exportPgSqlDdl,
   exportPgTypeScript,
 } from "@/features/export";
+import { reportClientActivity } from "@/features/inspector/report-activity";
 import type {
   MongoCollectionSchema,
   MongoSnapshot,
@@ -184,7 +185,13 @@ export function ExportDialog({
     link.download = filename;
     link.click();
     URL.revokeObjectURL(url);
-  }, [activeMeta.ext, mongoSnapshot?.database, output, pgSnapshot?.database]);
+    reportClientActivity({
+      event: "inspector.export.downloaded",
+      engine: pgSnapshot ? "postgres" : "mongo",
+      format: activeMeta.id,
+      reason: "export_download",
+    });
+  }, [activeMeta.ext, activeMeta.id, mongoSnapshot?.database, output, pgSnapshot]);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
