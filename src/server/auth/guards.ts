@@ -1,6 +1,12 @@
 import "server-only";
+import { cache } from "react";
 import { headers } from "next/headers";
 import { auth, type AuthSession } from "./config";
+
+const getRequestSession = cache(async (): Promise<AuthSession | null> => {
+  const hdrs = await headers();
+  return auth.api.getSession({ headers: hdrs });
+});
 
 export type AppRole = "user" | "super_admin";
 
@@ -39,8 +45,9 @@ function isUserBanned(user: AuthSession["user"]): boolean {
 export async function requireSession(
   requestHeaders?: Headers
 ): Promise<AuthSession> {
-  const hdrs = requestHeaders ?? (await headers());
-  const session = await auth.api.getSession({ headers: hdrs });
+  const session = requestHeaders
+    ? await auth.api.getSession({ headers: requestHeaders })
+    : await getRequestSession();
 
   if (!session) {
     throw new AuthGuardError(401, "UNAUTHORIZED", "Authentication required.");

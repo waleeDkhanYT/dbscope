@@ -2,12 +2,8 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { Download, PanelLeft, Search } from "lucide-react";
-import {
-  EmptyState,
-  EngineBadge,
-  ErrorState,
-} from "@/components/layout";
+import { Download, PanelLeft, Search, ShieldCheck } from "lucide-react";
+import { EngineBadge, ErrorState } from "@/components/layout";
 import { Button } from "@/components/ui/button";
 import { PasswordInput } from "@/components/ui/password-input";
 import {
@@ -72,7 +68,9 @@ export function InspectorWorkspace() {
       setSelectedMongoCollection(collectionName);
       if (!conn.mongoSnapshot) return;
       const key = `${conn.mongoSnapshot.database}.${collectionName}`;
-      if (!Object.prototype.hasOwnProperty.call(conn.mongoCollectionSchemas, key)) {
+      if (
+        !Object.prototype.hasOwnProperty.call(conn.mongoCollectionSchemas, key)
+      ) {
         void conn.loadMongoCollectionSchema(
           conn.mongoSnapshot.database,
           collectionName,
@@ -96,112 +94,205 @@ export function InspectorWorkspace() {
   const warnings =
     conn.pgSnapshot?.warnings ?? conn.mongoSnapshot?.warnings ?? [];
 
-  return (
-    <div className="flex min-h-[calc(100vh-3rem)] flex-col">
-      {/* Top strip: engine switch, masked connection input, status */}
-      <section
-        aria-label="Database connection"
-        className="border-b border-border bg-surface px-4 py-3"
-      >
-        <div className="flex flex-wrap items-center gap-2.5">
-          {/* Segmented control: PG / MDB */}
-          <div
-            role="group"
-            aria-label="Database engine"
-            className="inline-flex rounded-[4px] border border-border bg-background p-0.5"
+  if (!conn.summary && !conn.isConnecting) {
+    return (
+      <div className="w-full space-y-6 px-5 py-7 sm:px-8 lg:px-10">
+        <div className="flex flex-col gap-3 border-b border-border pb-5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="space-y-1">
+            <h1 className="text-2xl font-semibold tracking-tight text-foreground">
+              Database Inspector
+            </h1>
+            <p className="text-sm text-muted-foreground">
+              Connect to PostgreSQL or MongoDB in read-only mode. Connection
+              strings live in memory for this session only and are never stored.
+            </p>
+          </div>
+          <Link
+            href="/read-only-setup"
+            className="inline-flex h-9 shrink-0 items-center rounded-lg border border-border bg-surface px-4 text-xs font-medium text-foreground shadow-xs transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
           >
-            <button
-              type="button"
-              aria-pressed={conn.engine === "postgres"}
-              onClick={() => {
-                setUriInput("");
-                conn.setEngine("postgres");
-              }}
-              className={cn(
-                "cursor-pointer rounded-[3px] px-2.5 py-1 font-mono text-xs font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none",
-                conn.engine === "postgres"
-                  ? "bg-accent text-accent-foreground"
-                  : "text-muted-foreground hover:text-foreground"
-              )}
+            Read-only setup guide →
+          </Link>
+        </div>
+
+        <section
+          aria-label="Database connection"
+          className="rounded-2xl border border-border bg-surface p-6 shadow-sm sm:p-7"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div
+              role="group"
+              aria-label="Database engine"
+              className="inline-flex rounded-lg border border-border bg-muted/60 p-1"
             >
-              PG
-            </button>
-            <button
-              type="button"
-              aria-pressed={conn.engine === "mongo"}
-              onClick={() => {
-                setUriInput("");
-                conn.setEngine("mongo");
-              }}
-              className={cn(
-                "cursor-pointer rounded-[3px] px-2.5 py-1 font-mono text-xs font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none",
-                conn.engine === "mongo"
-                  ? "bg-accent text-accent-foreground"
-                  : "text-muted-foreground hover:text-foreground"
-              )}
-            >
-              MDB
-            </button>
+              <button
+                type="button"
+                aria-pressed={conn.engine === "postgres"}
+                onClick={() => {
+                  setUriInput("");
+                  conn.setEngine("postgres");
+                }}
+                className={cn(
+                  "flex cursor-pointer items-center gap-2 rounded-md px-3.5 py-1.5 text-xs font-semibold transition-all focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none",
+                  conn.engine === "postgres"
+                    ? "bg-surface text-foreground shadow-xs"
+                    : "text-muted-foreground hover:text-foreground"
+                )}
+              >
+                <EngineBadge engine="postgres" className="h-5 px-1.5" />
+                <span>PostgreSQL</span>
+              </button>
+              <button
+                type="button"
+                aria-pressed={conn.engine === "mongo"}
+                onClick={() => {
+                  setUriInput("");
+                  conn.setEngine("mongo");
+                }}
+                className={cn(
+                  "flex cursor-pointer items-center gap-2 rounded-md px-3.5 py-1.5 text-xs font-semibold transition-all focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none",
+                  conn.engine === "mongo"
+                    ? "bg-surface text-foreground shadow-xs"
+                    : "text-muted-foreground hover:text-foreground"
+                )}
+              >
+                <EngineBadge engine="mongo" className="h-5 px-1.5" />
+                <span>MongoDB</span>
+              </button>
+            </div>
+
+            <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+              <ShieldCheck
+                className="size-4 shrink-0 text-accent"
+                aria-hidden="true"
+              />
+              <span>Read-only transactions &amp; SSRF host pinning active</span>
+            </span>
           </div>
 
-          {!conn.summary ? (
-            <form
-              onSubmit={handleSubmit}
-              className="flex min-w-[260px] flex-1 items-center gap-2"
-              noValidate
+          <form
+            onSubmit={handleSubmit}
+            className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-center"
+            noValidate
+          >
+            <PasswordInput
+              autoComplete="off"
+              spellCheck={false}
+              data-lpignore="true"
+              data-1p-ignore="true"
+              aria-label="Database connection URI"
+              showLabel="Show connection URI"
+              hideLabel="Hide connection URI"
+              placeholder={
+                conn.engine === "postgres"
+                  ? "postgresql://readonly_user:…@ep-….neon.tech/dbname?sslmode=require"
+                  : "mongodb+srv://readonly_user:…@cluster.mongodb.net/dbname"
+              }
+              disabled={conn.isConnecting}
+              value={uriInput}
+              onChange={(e) => setUriInput(e.target.value)}
+              className="h-11 font-mono text-sm"
+            />
+            <Button
+              type="submit"
+              size="lg"
+              disabled={conn.isConnecting || uriInput.trim().length === 0}
+              className="h-11 shrink-0 px-6"
             >
-              <PasswordInput
-                autoComplete="off"
-                spellCheck={false}
-                data-lpignore="true"
-                data-1p-ignore="true"
-                aria-label="Database connection URI"
-                showLabel="Show connection URI"
-                hideLabel="Hide connection URI"
-                placeholder={
-                  conn.engine === "postgres"
-                    ? "postgresql://readonly_user:…@ep-….neon.tech/dbname?sslmode=require"
-                    : "mongodb+srv://readonly_user:…@cluster.mongodb.net/dbname"
-                }
-                disabled={conn.isConnecting}
-                value={uriInput}
-                onChange={(e) => setUriInput(e.target.value)}
-                className="font-mono text-xs"
-              />
-              <Button
-                type="submit"
-                size="sm"
-                disabled={conn.isConnecting || uriInput.trim().length === 0}
-              >
-                {conn.isConnecting ? "Inspecting..." : "Inspect"}
-              </Button>
-            </form>
-          ) : (
-            <div className="flex flex-1 flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-wrap items-center gap-2 font-mono text-xs">
+              Inspect database
+            </Button>
+          </form>
+
+          <p className="mt-3 text-xs text-muted-foreground">
+            Use a dedicated least-privilege read-only user. Credentials are held
+            only for the duration of the introspection request and cleared
+            automatically on idle.
+          </p>
+        </section>
+
+        {conn.clearedReason ? (
+          <div
+            role="status"
+            className="rounded-xl border border-border bg-surface px-4 py-3 text-sm text-muted-foreground shadow-xs"
+          >
+            {conn.clearedReason}
+          </div>
+        ) : null}
+
+        {conn.error ? (
+          <ErrorState
+            title={`${conn.error.title} (${conn.error.code})`}
+            message={conn.error.guidance}
+          />
+        ) : null}
+
+        <div className="grid gap-4 lg:grid-cols-2">
+          <div className="rounded-xl border border-border bg-surface p-6 shadow-xs">
+            <div className="flex items-center gap-2.5">
+              <EngineBadge engine="postgres" />
+              <h2 className="text-base font-semibold text-foreground">
+                PostgreSQL introspection
+              </h2>
+            </div>
+            <p className="mt-2.5 text-sm leading-relaxed text-muted-foreground">
+              Schemas, tables, views, materialized views, columns, PK/FK/CHECK
+              constraints, indexes, triggers, RLS policies, interactive ERD
+              graph, and SQL DDL / Drizzle / Prisma / TypeScript exports.
+            </p>
+          </div>
+
+          <div className="rounded-xl border border-border bg-surface p-6 shadow-xs">
+            <div className="flex items-center gap-2.5">
+              <EngineBadge engine="mongo" />
+              <h2 className="text-base font-semibold text-foreground">
+                MongoDB introspection
+              </h2>
+            </div>
+            <p className="mt-2.5 text-sm leading-relaxed text-muted-foreground">
+              Databases, collections, validators, indexes, estimated document
+              counts, on-demand $sample field inference (types &amp; presence
+              only), and TypeScript / Mongoose exports.
+            </p>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex min-h-[calc(100vh-3.5rem)] flex-col">
+      {/* Top strip when connected / connecting */}
+      <section
+        aria-label="Database connection"
+        className="border-b border-border bg-surface px-4 py-3 md:px-6"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          {conn.summary ? (
+            <>
+              <div className="flex flex-wrap items-center gap-2.5 font-mono text-xs sm:text-sm">
                 <Sheet open={mobileTreeOpen} onOpenChange={setMobileTreeOpen}>
                   <SheetTrigger
                     render={
                       <Button
                         type="button"
                         variant="outline"
-                        size="icon-xs"
+                        size="icon-sm"
                         aria-label="Open schema sidebar"
                         className="md:hidden"
                       />
                     }
                   >
-                    <PanelLeft className="size-3.5" aria-hidden="true" />
+                    <PanelLeft className="size-4" aria-hidden="true" />
                   </SheetTrigger>
                   <SheetContent side="left" className="w-72 p-0">
                     <SheetHeader className="border-b border-border px-4 py-3">
-                      <SheetTitle className="font-mono text-xs">
+                      <SheetTitle className="font-mono text-sm">
                         {conn.summary.database}
                       </SheetTitle>
                     </SheetHeader>
                     <div
                       onClick={() => setMobileTreeOpen(false)}
-                      className="h-[calc(100%-3rem)]"
+                      className="h-[calc(100%-3.5rem)]"
                     >
                       {conn.pgSnapshot ? (
                         <PgSidebarTree
@@ -226,36 +317,40 @@ export function InspectorWorkspace() {
                 </Sheet>
 
                 <EngineBadge engine={conn.summary.engine} />
-                <span className="text-foreground">{conn.summary.maskedHost}</span>
-                <span className="text-muted-foreground">/</span>
-                <span className="font-medium text-foreground">
-                  {conn.summary.database}
-                </span>
-                <span className="text-muted-foreground tabular-nums">
-                  ({formatDurationMs(conn.summary.durationMs)})
+                <div className="flex items-center gap-1.5 rounded-lg border border-border bg-muted/50 px-3 py-1">
+                  <span className="text-muted-foreground">
+                    {conn.summary.maskedHost}
+                  </span>
+                  <span className="text-muted-foreground/60">/</span>
+                  <span className="font-semibold text-foreground">
+                    {conn.summary.database}
+                  </span>
+                </div>
+                <span className="rounded-md bg-muted px-2 py-0.5 text-xs text-muted-foreground tabular-nums">
+                  {formatDurationMs(conn.summary.durationMs)}
                 </span>
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <Button
                   type="button"
                   variant="outline"
-                  size="xs"
+                  size="sm"
                   onClick={() => setExportOpen(true)}
                 >
-                  <Download className="size-3" aria-hidden="true" />
+                  <Download className="size-3.5" aria-hidden="true" />
                   <span>Export</span>
                 </Button>
 
                 <Button
                   type="button"
                   variant="outline"
-                  size="xs"
+                  size="sm"
                   onClick={() => setPaletteOpen(true)}
                 >
-                  <Search className="size-3" aria-hidden="true" />
+                  <Search className="size-3.5" aria-hidden="true" />
                   <span>Search</span>
-                  <kbd className="ml-1 font-mono text-[10px] text-muted-foreground">
+                  <kbd className="ml-1 rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
                     ⌘K
                   </kbd>
                 </Button>
@@ -264,7 +359,7 @@ export function InspectorWorkspace() {
                   type="button"
                   onClick={() => setShowCountdown((prev) => !prev)}
                   title="Toggle idle clear countdown"
-                  className="cursor-pointer rounded-[4px] border border-border px-2 py-1 font-mono text-[11px] tabular-nums text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
+                  className="h-8 cursor-pointer rounded-lg border border-border bg-surface px-3 font-mono text-xs text-muted-foreground tabular-nums transition-colors hover:bg-muted/60 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
                 >
                   {showCountdown
                     ? `Clears in ${formatCountdown(conn.idleSecondsRemaining)}`
@@ -274,7 +369,7 @@ export function InspectorWorkspace() {
                 <Button
                   type="button"
                   variant="outline"
-                  size="xs"
+                  size="sm"
                   onClick={() => {
                     setUriInput("");
                     conn.clearAll();
@@ -283,27 +378,21 @@ export function InspectorWorkspace() {
                   Clear session
                 </Button>
               </div>
+            </>
+          ) : (
+            <div className="flex items-center gap-2.5 text-sm text-muted-foreground">
+              <EngineBadge engine={conn.engine} />
+              <span>Connecting read-only and reading catalog metadata...</span>
             </div>
           )}
         </div>
-
-        <p className="mt-2 text-xs text-muted-foreground">
-          Use a read-only database user. This tool only reads metadata, but it
-          cannot verify your credentials&apos; permissions.{" "}
-          <Link
-            href="/read-only-setup"
-            className="text-accent underline-offset-4 hover:underline focus-visible:rounded-[4px] focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
-          >
-            Read-only setup guide
-          </Link>
-        </p>
       </section>
 
       {/* Main two-column workspace: left sidebar tree + main tabbed pane */}
       <div className="flex min-h-0 flex-1">
         <aside
           aria-label="Schema navigation"
-          className="hidden w-64 shrink-0 border-r border-border bg-surface md:block"
+          className="hidden w-72 shrink-0 border-r border-border bg-surface md:sticky md:top-14 md:block md:h-[calc(100vh-3.5rem)] md:overflow-y-auto"
         >
           {conn.pgSnapshot ? (
             <PgSidebarTree
@@ -323,23 +412,16 @@ export function InspectorWorkspace() {
               isBusy={conn.isConnecting}
             />
           ) : (
-            <div className="p-4 text-xs text-muted-foreground">
-              Connect to a database to browse its schemas, tables, or
-              collections.
+            <div className="space-y-3 p-4">
+              <Skeleton className="h-8 w-full rounded-lg" />
+              <Skeleton className="h-5 w-2/3 rounded-md" />
+              <Skeleton className="h-5 w-4/5 rounded-md" />
+              <Skeleton className="h-5 w-3/4 rounded-md" />
             </div>
           )}
         </aside>
 
-        <div className="min-w-0 flex-1 space-y-4 p-4 md:p-6">
-          {conn.clearedReason ? (
-            <div
-              role="status"
-              className="rounded-[4px] border border-border bg-surface px-3 py-2 text-xs text-muted-foreground"
-            >
-              {conn.clearedReason}
-            </div>
-          ) : null}
-
+        <div className="min-w-0 flex-1 space-y-5 p-5 md:p-7">
           {conn.error ? (
             <ErrorState
               title={`${conn.error.title} (${conn.error.code})`}
@@ -350,22 +432,22 @@ export function InspectorWorkspace() {
           {warnings.length > 0 ? (
             <div
               role="status"
-              className="rounded-[4px] border border-warning/40 bg-surface px-3 py-2 text-xs text-warning"
+              className="rounded-xl border border-warning/35 bg-warning/8 px-4 py-3 text-sm text-warning"
             >
               {warnings.join(" ")}
             </div>
           ) : null}
 
           {conn.isConnecting ? (
-            <div className="space-y-3 rounded-[6px] border border-border bg-surface p-4">
-              <p className="font-mono text-xs text-muted-foreground">
+            <div className="space-y-4 rounded-xl border border-border bg-surface p-6 shadow-xs">
+              <p className="font-mono text-sm text-muted-foreground">
                 Connecting read-only and reading catalog metadata...
               </p>
-              <div className="space-y-2">
-                <Skeleton className="h-5 w-1/3 rounded-[4px]" />
-                <Skeleton className="h-8 w-full rounded-[4px]" />
-                <Skeleton className="h-8 w-full rounded-[4px]" />
-                <Skeleton className="h-8 w-5/6 rounded-[4px]" />
+              <div className="space-y-2.5">
+                <Skeleton className="h-6 w-1/3 rounded-md" />
+                <Skeleton className="h-10 w-full rounded-lg" />
+                <Skeleton className="h-10 w-full rounded-lg" />
+                <Skeleton className="h-10 w-5/6 rounded-lg" />
               </div>
             </div>
           ) : conn.pgSnapshot ? (
@@ -390,43 +472,6 @@ export function InspectorWorkspace() {
               }}
               onSelectCollection={handleSelectMongoCollection}
             />
-          ) : !conn.error ? (
-            <div className="space-y-4">
-              <EmptyState
-                title="Ready to inspect a database"
-                description="Paste a read-only PostgreSQL (Neon) or MongoDB connection URI above. Credentials live in memory for this session only and are never stored."
-              />
-
-              <div className="grid gap-3 md:grid-cols-2">
-                <div className="rounded-[6px] border border-border bg-surface p-4">
-                  <div className="flex items-center gap-2">
-                    <EngineBadge engine="postgres" />
-                    <h3 className="text-xs font-semibold text-foreground">
-                      PostgreSQL introspection
-                    </h3>
-                  </div>
-                  <p className="mt-1.5 text-xs text-muted-foreground">
-                    Schemas, tables, views, materialized views, columns, PK/FK/CHECK
-                    constraints, indexes, triggers, RLS policies, ERD graph, and SQL
-                    DDL / Drizzle / Prisma / TypeScript exports.
-                  </p>
-                </div>
-
-                <div className="rounded-[6px] border border-border bg-surface p-4">
-                  <div className="flex items-center gap-2">
-                    <EngineBadge engine="mongo" />
-                    <h3 className="text-xs font-semibold text-foreground">
-                      MongoDB introspection
-                    </h3>
-                  </div>
-                  <p className="mt-1.5 text-xs text-muted-foreground">
-                    Databases, collections, validators, indexes, estimated document
-                    counts, on-demand $sample field inference (types &amp; presence
-                    only), and TypeScript / Mongoose exports.
-                  </p>
-                </div>
-              </div>
-            </div>
           ) : null}
         </div>
       </div>

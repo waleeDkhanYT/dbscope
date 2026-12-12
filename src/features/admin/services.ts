@@ -1,7 +1,7 @@
 import "server-only";
 import { randomBytes, randomUUID } from "node:crypto";
 import { hashPassword } from "better-auth/crypto";
-import { and, desc, eq, gte, lte, sql } from "drizzle-orm";
+import { and, desc, eq, gte, ilike, inArray, lte, or, sql } from "drizzle-orm";
 import { env } from "@/env";
 import { AuthGuardError } from "@/server/auth";
 import { db } from "@/server/db/client";
@@ -454,17 +454,102 @@ export async function getAdminUsageSummary(): Promise<AdminUsageSummary> {
 }
 
 export async function listAdminAuditLogs(filters?: {
+  q?: string;
   actorUserId?: string;
+  actorEmail?: string;
   action?: string;
+  category?: "auth" | "inspector" | "admin";
+  engine?: "postgres" | "mongo";
+  status?: "success" | "failed";
   from?: string;
   to?: string;
 }): Promise<AdminAuditPage> {
+  const users = await db
+    .select({
+      id: user.id,
+      email: user.email,
+      name: user.name,
+      role: user.role,
+    })
+    .from(user);
+  const userById = new Map(users.map((u) => [u.id, u]));
+
   const conditions = [];
   if (filters?.actorUserId) {
     conditions.push(eq(auditLog.actorUserId, filters.actorUserId));
   }
+  if (filters?.actorEmail) {
+    const query = filters.actorEmail.trim().toLowerCase();
+    const matchedIds = users
+      .filter(
+        (u) =>
+          u.email.toLowerCase().includes(query) ||
+          u.name.toLowerCase().includes(query)
+      )
+      .map((u) => u.id);
+    if (matchedIds.length === 0) {
+      return {
+        entries: [],
+        loginFailuresCount: 0,
+        loginLockoutsCount: 0,
+      };
+    }
+    conditions.push(inArray(auditLog.actorUserId, matchedIds));
+  }
+  if (filters?.q?.trim()) {
+    const query = filters.q.trim().toLowerCase();
+    const matchedActorIds = users
+      .filter(
+        (u) =>
+          u.email.toLowerCase().includes(query) ||
+          u.name.toLowerCase().includes(query)
+      )
+      .map((u) => u.id);
+    const actionMatch = ilike(auditLog.action, `%${query}%`);
+    if (matchedActorIds.length > 0) {
+      conditions.push(
+        or(
+          actionMatch,
+          inArray(auditLog.actorUserId, matchedActorIds),
+          inArray(auditLog.targetUserId, matchedActorIds)
+        )
+      );
+    } else {
+      conditions.push(actionMatch);
+    }
+  }
   if (filters?.action) {
-    conditions.push(eq(auditLog.action, filters.action));
+    conditions.push(ilike(auditLog.action, `%${filters.action.trim()}%`));
+  }
+  if (filters?.category) {
+    conditions.push(ilike(auditLog.action, `${filters.category}.%`));
+  }
+  if (filters?.engine === "postgres") {
+    conditions.push(
+      or(
+        ilike(auditLog.action, "inspector.postgres%"),
+        sql`${auditLog.metadata}->>'engine' IN ('pg', 'postgres')`
+      )
+    );
+  } else if (filters?.engine === "mongo") {
+    conditions.push(
+      or(
+        ilike(auditLog.action, "inspector.mongo%"),
+        sql`${auditLog.metadata}->>'engine' = 'mongo'`
+      )
+    );
+  }
+  if (filters?.status === "failed") {
+    conditions.push(
+      or(
+        ilike(auditLog.action, "%.failed"),
+        ilike(auditLog.action, "%.locked")
+      )
+    );
+  } else if (filters?.status === "success") {
+    conditions.push(
+      sql`${auditLog.action} NOT LIKE '%.failed' AND ${auditLog.action} NOT LIKE '%.locked'`
+    );
   }
   if (filters?.from) {
     const d = new Date(filters.from);
@@ -475,6 +560,10 @@ export async function listAdminAuditLogs(filters?: {
   if (filters?.to) {
     const d = new Date(filters.to);
     if (!Number.isNaN(d.getTime())) {
+      // Include the entire end date when a YYYY-MM-DD string is provided.
+      if (/^\d{4}-\d{2}-\d{2}$/.test(filters.to.trim())) {
+        d.setUTCHours(23, 59, 59, 999);
+      }
       conditions.push(lte(auditLog.createdAt, d));
     }
   }
@@ -488,16 +577,12 @@ export async function listAdminAuditLogs(filters?: {
       targetUserId: auditLog.targetUserId,
       metadata: auditLog.metadata,
       ipHash: auditLog.ipHash,
+      userAgentHash: auditLog.userAgentHash,
     })
     .from(auditLog)
     .where(conditions.length > 0 ? and(...conditions) : undefined)
     .orderBy(desc(auditLog.createdAt))
     .limit(200);
-
-  const users = await db
-    .select({ id: user.id, email: user.email })
-    .from(user);
-  const emailById = new Map(users.map((u) => [u.id, u.email]));
 
   const failureCounts = await db
     .select({
@@ -516,16 +601,29 @@ export async function listAdminAuditLogs(filters?: {
   }
 
   return {
-    entries: rows.map((r) => ({
-      id: r.id,
-      createdAt: r.createdAt.toISOString(),
-      actorUserId: r.actorUserId,
-      actorEmail: r.actorUserId ? (emailById.get(r.actorUserId) ?? null) : null,
-      action: r.action,
-      targetUserId: r.targetUserId,
-      metadata: r.metadata,
-      ipHashPrefix: r.ipHash ? r.ipHash.slice(0, 8) : null,
-    })),
+    entries: rows.map((r) => {
+      const actor = r.actorUserId ? userById.get(r.actorUserId) : undefined;
+      const target = r.targetUserId ? userById.get(r.targetUserId) : undefined;
+      return {
+        id: r.id,
+        createdAt: r.createdAt.toISOString(),
+        actorUserId: r.actorUserId,
+        actorEmail: actor?.email ?? null,
+        actorName: actor?.name ?? null,
+        actorRole: actor?.role ?? null,
+        action: r.action,
+        targetUserId: r.targetUserId,
+        targetUserEmail: target?.email ?? null,
+        targetUserName: target?.name ?? null,
+        metadata: r.metadata,
+        ipAddress:
+          typeof r.metadata?.ip === "string" ? r.metadata.ip : null,
+        deviceName:
+          typeof r.metadata?.device === "string" ? r.metadata.device : null,
+        ipHashPrefix: r.ipHash ? r.ipHash.slice(0, 8) : null,
+        userAgentHashPrefix: r.userAgentHash ? r.userAgentHash.slice(0, 8) : null,
+      };
+    }),
     loginFailuresCount,
     loginLockoutsCount,
   };

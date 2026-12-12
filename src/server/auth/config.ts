@@ -8,6 +8,7 @@ import { admin, twoFactor } from "better-auth/plugins";
 import { env } from "@/env";
 import { db } from "@/server/db/client";
 import * as schema from "@/server/db/schema";
+import { extractClientIp, parseDeviceName } from "@/server/security/client-info";
 import { betterAuthSecondaryStorage } from "@/server/security/redis";
 import {
   clearFailedLogins,
@@ -16,8 +17,8 @@ import {
 } from "./login-ratelimit";
 import { ac, superAdminRole, userRole } from "./permissions";
 
-const SESSION_EXPIRES_IN_SECONDS = 60 * 60 * 8; // 8 hours
-const SESSION_UPDATE_AGE_SECONDS = 60 * 30; // 30 minutes
+const SESSION_EXPIRES_IN_SECONDS = 60 * 60 * 24 * 7; // 7 days
+const SESSION_UPDATE_AGE_SECONDS = 60 * 60; // 1 hour sliding refresh
 const MIN_FAILED_SIGNIN_MS = 250;
 
 const isProduction = process.env.NODE_ENV === "production";
@@ -183,18 +184,28 @@ export const auth = betterAuth({
       }
     }),
     after: createAuthMiddleware(async (ctx) => {
+      const hdrs = ctx.headers ?? ctx.request?.headers;
+      const clientIp = extractClientIp(hdrs);
+      const deviceName = parseDeviceName(hdrs?.get("user-agent"));
+      const ipHash = hashAuditValue("ip", clientIp);
+      const userAgentHash = hashAuditValue(
+        "ua",
+        hdrs?.get("user-agent") ?? "unknown"
+      );
+
+      const returned = ctx.context.returned;
+      const succeeded =
+        !(returned instanceof APIError) &&
+        !(returned instanceof Response && !returned.ok);
+
       if (ctx.path === "/sign-in/email") {
         const attempt = (
           ctx as unknown as {
             _loginAttempt?: { ip: string; email: string; startedAt: number };
           }
         )._loginAttempt;
-        const returned = ctx.context.returned;
-        const failed =
-          returned instanceof APIError ||
-          (returned instanceof Response && !returned.ok);
 
-        if (failed) {
+        if (!succeeded) {
           if (attempt?.email) {
             await recordFailedLogin(attempt.ip, attempt.email);
             await db
@@ -203,9 +214,16 @@ export const auth = betterAuth({
                 actorUserId: null,
                 action: "auth.login.failed",
                 targetUserId: null,
-                metadata: {},
+                metadata: {
+                  emailHashPrefix: hashAuditValue("email", attempt.email).slice(
+                    0,
+                    8
+                  ),
+                  ip: attempt.ip,
+                  device: deviceName,
+                },
                 ipHash: hashAuditValue("ip", attempt.ip),
-                userAgentHash: null,
+                userAgentHash,
               })
               .catch(() => {});
           }
@@ -221,13 +239,36 @@ export const auth = betterAuth({
         if (attempt?.email) {
           await clearFailedLogins(attempt.ip, attempt.email);
         }
+
+        const newSessionUserId =
+          ctx.context.newSession?.user?.id ??
+          ctx.context.session?.user?.id ??
+          null;
+        const twoFactorRedirect =
+          typeof returned === "object" &&
+          returned !== null &&
+          "twoFactorRedirect" in returned
+            ? Boolean((returned as { twoFactorRedirect?: boolean }).twoFactorRedirect)
+            : false;
+
+        await db
+          .insert(schema.auditLog)
+          .values({
+            actorUserId: newSessionUserId,
+            action: "auth.login.success",
+            targetUserId: newSessionUserId,
+            metadata: {
+              twoFactorChallenge: twoFactorRedirect,
+              ip: clientIp,
+              device: deviceName,
+            },
+            ipHash,
+            userAgentHash,
+          })
+          .catch(() => {});
       }
 
       if (ctx.path === "/change-password") {
-        const returned = ctx.context.returned;
-        const succeeded =
-          !(returned instanceof APIError) &&
-          !(returned instanceof Response && !returned.ok);
         const currentSession = ctx.context.session;
         if (succeeded && currentSession?.user?.id) {
           const userId = currentSession.user.id;
@@ -244,7 +285,98 @@ export const auth = betterAuth({
             session: rotatedSession,
             user: updatedUser,
           });
+          await db
+            .insert(schema.auditLog)
+            .values({
+              actorUserId: userId,
+              action: "auth.password.changed",
+              targetUserId: userId,
+              metadata: {
+                mustChangeCleared: true,
+                sessionsRotated: true,
+                ip: clientIp,
+                device: deviceName,
+              },
+              ipHash,
+              userAgentHash,
+            })
+            .catch(() => {});
         }
+      }
+
+      if (
+        ctx.path === "/two-factor/verify-totp" ||
+        ctx.path === "/two-factor/verify-backup-code"
+      ) {
+        const actorId =
+          ctx.context.newSession?.user?.id ??
+          ctx.context.session?.user?.id ??
+          null;
+        await db
+          .insert(schema.auditLog)
+          .values({
+            actorUserId: actorId,
+            action: succeeded
+              ? "auth.two_factor.verified"
+              : "auth.two_factor.failed",
+            targetUserId: actorId,
+            metadata: {
+              method:
+                ctx.path === "/two-factor/verify-backup-code"
+                  ? "backup_code"
+                  : "totp",
+              ip: clientIp,
+              device: deviceName,
+            },
+            ipHash,
+            userAgentHash,
+          })
+          .catch(() => {});
+      }
+
+      if (ctx.path === "/two-factor/enable" && succeeded) {
+        const actorId = ctx.context.session?.user?.id ?? null;
+        await db
+          .insert(schema.auditLog)
+          .values({
+            actorUserId: actorId,
+            action: "auth.two_factor.enabled",
+            targetUserId: actorId,
+            metadata: { ip: clientIp, device: deviceName },
+            ipHash,
+            userAgentHash,
+          })
+          .catch(() => {});
+      }
+
+      if (ctx.path === "/two-factor/disable" && succeeded) {
+        const actorId = ctx.context.session?.user?.id ?? null;
+        await db
+          .insert(schema.auditLog)
+          .values({
+            actorUserId: actorId,
+            action: "auth.two_factor.disabled",
+            targetUserId: actorId,
+            metadata: { ip: clientIp, device: deviceName },
+            ipHash,
+            userAgentHash,
+          })
+          .catch(() => {});
+      }
+
+      if (ctx.path === "/sign-out" && succeeded) {
+        const actorId = ctx.context.session?.user?.id ?? null;
+        await db
+          .insert(schema.auditLog)
+          .values({
+            actorUserId: actorId,
+            action: "auth.logout",
+            targetUserId: actorId,
+            metadata: { ip: clientIp, device: deviceName },
+            ipHash,
+            userAgentHash,
+          })
+          .catch(() => {});
       }
     }),
   },

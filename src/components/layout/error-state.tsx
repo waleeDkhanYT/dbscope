@@ -22,18 +22,17 @@ export function ErrorState({
     <div
       role="alert"
       className={cn(
-        "flex flex-col items-start justify-between gap-3 rounded-[6px] border border-danger/40 bg-surface p-4 sm:flex-row sm:items-center",
+        "flex flex-col items-start justify-between gap-4 rounded-xl border border-danger/35 bg-danger/5 p-5 shadow-xs sm:flex-row sm:items-center",
         className
       )}
     >
-      <div className="flex items-start gap-2.5">
-        <AlertCircle
-          aria-hidden="true"
-          className="mt-0.5 size-4 shrink-0 text-danger"
-        />
+      <div className="flex items-start gap-3">
+        <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg bg-danger/12 text-danger">
+          <AlertCircle aria-hidden="true" className="size-4" />
+        </span>
         <div>
-          <p className="text-sm font-medium text-foreground">{title}</p>
-          <p className="mt-0.5 text-sm text-muted-foreground">{message}</p>
+          <p className="text-sm font-semibold text-foreground">{title}</p>
+          <p className="mt-1 text-sm text-muted-foreground">{message}</p>
         </div>
       </div>
       {onRetry ? (

@@ -518,6 +518,7 @@ export function UsersManager({
                 required
                 value={newName}
                 onChange={(e) => setNewName(e.target.value)}
+                placeholder="Jane Doe"
               />
             </div>
             <div className="space-y-1">
@@ -528,6 +529,7 @@ export function UsersManager({
                 required
                 value={newEmail}
                 onChange={(e) => setNewEmail(e.target.value)}
+                placeholder="jane@company.com"
               />
             </div>
             <div className="space-y-1">
@@ -539,6 +541,7 @@ export function UsersManager({
                 max={1000}
                 value={newQuota}
                 onChange={(e) => setNewQuota(e.target.value)}
+                placeholder="50"
               />
             </div>
             <Button type="submit" disabled={isPending} className="w-full">
@@ -671,6 +674,7 @@ export function UsersManager({
                 maxLength={100}
                 value={editName}
                 onChange={(e) => setEditName(e.target.value)}
+                placeholder="Full name"
               />
             </div>
             <div className="space-y-1">
@@ -683,6 +687,7 @@ export function UsersManager({
                 required
                 value={editQuota}
                 onChange={(e) => setEditQuota(e.target.value)}
+                placeholder="50"
               />
             </div>
             <Button type="submit" disabled={isPending} className="w-full">
@@ -712,6 +717,7 @@ export function UsersManager({
               required
               value={quotaValue}
               onChange={(e) => setQuotaValue(e.target.value)}
+              placeholder="50"
             />
             <Button type="submit" disabled={isPending} className="w-full">
               {isPending ? "Saving..." : "Save quota"}

@@ -2,6 +2,17 @@
 
 import * as React from "react";
 import {
+  Code2,
+  Columns3,
+  GitBranch,
+  KeyRound,
+  ListTree,
+  Lock,
+  Network,
+  Sparkles,
+  TableProperties,
+} from "lucide-react";
+import {
   CodeBlock,
   DataTable,
   EmptyState,
@@ -14,6 +25,7 @@ import { CopyIdentButton } from "@/features/inspector/components/copy-ident-butt
 import { PgErdView } from "@/features/inspector/postgres/components/pg-erd-view";
 import type { PgSelection } from "@/features/inspector/postgres/components/pg-sidebar-tree";
 import { generateCreateTableDdl } from "@/features/inspector/postgres/ddl";
+import { generateSampleRows } from "@/features/inspector/postgres/sample-values";
 import type {
   PgColumn,
   PgConstraint,
@@ -38,6 +50,9 @@ export function PgDetailView({
   onSelect: (next: PgSelection) => void;
 }) {
   const [tablePage, setTablePage] = React.useState(0);
+  const [sampleViewMode, setSampleViewMode] = React.useState<"table" | "json">(
+    "table"
+  );
   const [colPageState, setColPageState] = React.useState<{
     key: string;
     page: number;
@@ -51,6 +66,11 @@ export function PgDetailView({
       ) ?? null
     );
   }, [selection, snapshot.tables]);
+
+  const sampleRows = React.useMemo(
+    () => (selectedTable ? generateSampleRows(selectedTable, 5) : []),
+    [selectedTable]
+  );
 
   const currentTableKey = selectedTable
     ? `${selectedTable.schema}.${selectedTable.name}`
@@ -170,13 +190,13 @@ export function PgDetailView({
     ];
 
     return (
-      <div className="space-y-5">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
-          <div>
-            <h2 className="text-base font-semibold tracking-tight text-foreground">
+      <div className="space-y-6">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
+          <div className="space-y-1">
+            <h2 className="text-lg font-semibold tracking-tight text-foreground">
               Schema overview
             </h2>
-            <p className="text-xs text-muted-foreground">
+            <p className="text-sm text-muted-foreground">
               Select any table from the sidebar or below to inspect columns,
               constraints, indexes, triggers, policies, and DDL.
             </p>
@@ -184,47 +204,55 @@ export function PgDetailView({
           <Button
             type="button"
             variant="outline"
-            size="xs"
+            size="sm"
             onClick={() => onSelect({ kind: "erd" })}
           >
             Open ERD ({snapshot.relations.length} FKs)
           </Button>
         </div>
 
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-          <div className="rounded-[6px] border border-border bg-surface p-3">
-            <p className="text-[11px] text-muted-foreground">Schemas</p>
-            <p className="mt-1 font-mono text-base font-semibold tabular-nums">
+        <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 lg:grid-cols-6">
+          <div className="rounded-xl border border-border bg-surface p-4 shadow-xs">
+            <p className="text-xs font-medium text-muted-foreground">Schemas</p>
+            <p className="mt-1.5 font-mono text-2xl font-semibold tabular-nums text-foreground">
               {formatCount(snapshot.schemas.length)}
             </p>
           </div>
-          <div className="rounded-[6px] border border-border bg-surface p-3">
-            <p className="text-[11px] text-muted-foreground">Tables & views</p>
-            <p className="mt-1 font-mono text-base font-semibold tabular-nums">
+          <div className="rounded-xl border border-border bg-surface p-4 shadow-xs">
+            <p className="text-xs font-medium text-muted-foreground">
+              Tables &amp; views
+            </p>
+            <p className="mt-1.5 font-mono text-2xl font-semibold tabular-nums text-foreground">
               {formatCount(snapshot.tables.length)}
             </p>
           </div>
-          <div className="rounded-[6px] border border-border bg-surface p-3">
-            <p className="text-[11px] text-muted-foreground">Columns</p>
-            <p className="mt-1 font-mono text-base font-semibold tabular-nums">
+          <div className="rounded-xl border border-border bg-surface p-4 shadow-xs">
+            <p className="text-xs font-medium text-muted-foreground">Columns</p>
+            <p className="mt-1.5 font-mono text-2xl font-semibold tabular-nums text-foreground">
               {formatCount(totalCols)}
             </p>
           </div>
-          <div className="rounded-[6px] border border-border bg-surface p-3">
-            <p className="text-[11px] text-muted-foreground">FK relations</p>
-            <p className="mt-1 font-mono text-base font-semibold tabular-nums">
+          <div className="rounded-xl border border-border bg-surface p-4 shadow-xs">
+            <p className="text-xs font-medium text-muted-foreground">
+              FK relations
+            </p>
+            <p className="mt-1.5 font-mono text-2xl font-semibold tabular-nums text-foreground">
               {formatCount(snapshot.relations.length)}
             </p>
           </div>
-          <div className="rounded-[6px] border border-border bg-surface p-3">
-            <p className="text-[11px] text-muted-foreground">Est. rows</p>
-            <p className="mt-1 font-mono text-base font-semibold tabular-nums">
+          <div className="rounded-xl border border-border bg-surface p-4 shadow-xs">
+            <p className="text-xs font-medium text-muted-foreground">
+              Est. rows
+            </p>
+            <p className="mt-1.5 font-mono text-2xl font-semibold tabular-nums text-foreground">
               {formatCount(totalRows)}
             </p>
           </div>
-          <div className="rounded-[6px] border border-border bg-surface p-3">
-            <p className="text-[11px] text-muted-foreground">Total size</p>
-            <p className="mt-1 font-mono text-base font-semibold tabular-nums">
+          <div className="rounded-xl border border-border bg-surface p-4 shadow-xs">
+            <p className="text-xs font-medium text-muted-foreground">
+              Total size
+            </p>
+            <p className="mt-1.5 font-mono text-2xl font-semibold tabular-nums text-foreground">
               {formatBytes(totalBytes)}
             </p>
           </div>
@@ -644,58 +672,101 @@ export function PgDetailView({
   );
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
-        <div className="flex items-center gap-2">
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-surface p-4 shadow-xs sm:p-5">
+        <div className="flex flex-wrap items-center gap-2.5">
           <button
             type="button"
             onClick={() => onSelect({ kind: "overview" })}
-            className="cursor-pointer text-xs text-muted-foreground hover:text-foreground"
+            className="cursor-pointer rounded-md px-1.5 py-0.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
           >
             Overview
           </button>
-          <span className="text-xs text-muted-foreground">/</span>
-          <h2 className="font-mono text-base font-semibold text-foreground">
+          <span className="text-xs text-muted-foreground/60">/</span>
+          <h2 className="font-mono text-base font-semibold text-foreground sm:text-lg">
             {selectedTable.schema}.{selectedTable.name}
           </h2>
           <CopyIdentButton value={selectedId} />
           <TypeBadge label={selectedTable.kind} category="other" />
         </div>
-        <div className="flex flex-wrap items-center gap-3 font-mono text-xs tabular-nums text-muted-foreground">
-          <span>~{formatCount(selectedTable.rowEstimate)} rows</span>
-          <span>
-            table {formatBytes(selectedTable.tableBytes)} · idx{" "}
+        <div className="flex flex-wrap items-center gap-2 font-mono text-xs tabular-nums">
+          <span className="rounded-md border border-border bg-muted/50 px-2.5 py-1 text-foreground">
+            ~{formatCount(selectedTable.rowEstimate)} rows
+          </span>
+          <span className="rounded-md border border-border bg-muted/50 px-2.5 py-1 text-muted-foreground">
+            Table {formatBytes(selectedTable.tableBytes)} · Idx{" "}
             {formatBytes(selectedTable.indexBytes)}
           </span>
-          <span>RLS: {selectedTable.rlsEnabled ? "on" : "off"}</span>
+          <span
+            className={
+              selectedTable.rlsEnabled
+                ? "rounded-md border border-accent/30 bg-accent/10 px-2.5 py-1 font-medium text-accent"
+                : "rounded-md border border-border bg-muted/50 px-2.5 py-1 text-muted-foreground"
+            }
+          >
+            RLS {selectedTable.rlsEnabled ? "ON" : "OFF"}
+          </span>
         </div>
       </div>
 
       {selectedTable.comment ? (
-        <p className="rounded-[4px] border border-border bg-surface px-3 py-2 text-xs text-muted-foreground">
+        <p className="rounded-xl border border-border bg-surface px-4 py-3 text-sm text-muted-foreground shadow-xs">
           {selectedTable.comment}
         </p>
       ) : null}
 
-      <Tabs defaultValue="columns">
-        <TabsList>
-          <TabsTrigger value="columns">
-            Columns ({selectedTable.columns.length})
+      <Tabs defaultValue="columns" className="space-y-4">
+        <TabsList className="w-full justify-start overflow-x-auto">
+          <TabsTrigger value="columns" className="flex-none">
+            <Columns3 aria-hidden="true" />
+            <span>Columns</span>
+            <span className="rounded-full bg-muted px-1.5 py-0.2 font-mono text-[11px] text-muted-foreground">
+              {selectedTable.columns.length}
+            </span>
           </TabsTrigger>
-          <TabsTrigger value="constraints">
-            Constraints ({selectedTable.constraints.length})
+          <TabsTrigger value="sample" className="flex-none">
+            <TableProperties aria-hidden="true" />
+            <span>Example values</span>
+            <span className="rounded-full bg-muted px-1.5 py-0.2 font-mono text-[11px] text-muted-foreground">
+              {sampleRows.length}
+            </span>
           </TabsTrigger>
-          <TabsTrigger value="indexes">
-            Indexes ({selectedTable.indexes.length})
+          <TabsTrigger value="constraints" className="flex-none">
+            <KeyRound aria-hidden="true" />
+            <span>Constraints</span>
+            <span className="rounded-full bg-muted px-1.5 py-0.2 font-mono text-[11px] text-muted-foreground">
+              {selectedTable.constraints.length}
+            </span>
           </TabsTrigger>
-          <TabsTrigger value="relations">
-            Relations ({outgoingRelations.length + incomingRelations.length})
+          <TabsTrigger value="indexes" className="flex-none">
+            <ListTree aria-hidden="true" />
+            <span>Indexes</span>
+            <span className="rounded-full bg-muted px-1.5 py-0.2 font-mono text-[11px] text-muted-foreground">
+              {selectedTable.indexes.length}
+            </span>
           </TabsTrigger>
-          <TabsTrigger value="security">
-            Triggers & RLS ({selectedTable.triggers.length + selectedTable.policies.length})
+          <TabsTrigger value="relations" className="flex-none">
+            <GitBranch aria-hidden="true" />
+            <span>Relations</span>
+            <span className="rounded-full bg-muted px-1.5 py-0.2 font-mono text-[11px] text-muted-foreground">
+              {outgoingRelations.length + incomingRelations.length}
+            </span>
           </TabsTrigger>
-          <TabsTrigger value="ddl">DDL</TabsTrigger>
-          <TabsTrigger value="erd">ERD</TabsTrigger>
+          <TabsTrigger value="security" className="flex-none">
+            <Lock aria-hidden="true" />
+            <span>Triggers &amp; RLS</span>
+            <span className="rounded-full bg-muted px-1.5 py-0.2 font-mono text-[11px] text-muted-foreground">
+              {selectedTable.triggers.length + selectedTable.policies.length}
+            </span>
+          </TabsTrigger>
+          <TabsTrigger value="ddl" className="flex-none">
+            <Code2 aria-hidden="true" />
+            <span>DDL</span>
+          </TabsTrigger>
+          <TabsTrigger value="erd" className="flex-none">
+            <Network aria-hidden="true" />
+            <span>ERD</span>
+          </TabsTrigger>
         </TabsList>
 
         <TabsContent value="columns" className="mt-3 space-y-3">
@@ -733,6 +804,138 @@ export function PgDetailView({
               </div>
             </div>
           ) : null}
+        </TabsContent>
+
+        <TabsContent value="sample" className="mt-0 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-surface px-4 py-3 shadow-xs">
+            <div className="flex items-center gap-2.5 text-xs text-muted-foreground">
+              <Sparkles
+                className="size-4 shrink-0 text-accent"
+                aria-hidden="true"
+              />
+              <span>
+                Synthetic example rows generated from column names and
+                PostgreSQL data types. No live table rows are queried.
+              </span>
+            </div>
+            <div
+              role="group"
+              aria-label="Example values format"
+              className="inline-flex rounded-lg border border-border bg-muted/60 p-0.5"
+            >
+              <button
+                type="button"
+                onClick={() => setSampleViewMode("table")}
+                className={`cursor-pointer rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
+                  sampleViewMode === "table"
+                    ? "bg-surface text-foreground shadow-xs"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                Table
+              </button>
+              <button
+                type="button"
+                onClick={() => setSampleViewMode("json")}
+                className={`cursor-pointer rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
+                  sampleViewMode === "json"
+                    ? "bg-surface text-foreground shadow-xs"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                JSON
+              </button>
+            </div>
+          </div>
+
+          {selectedTable.columns.length === 0 ? (
+            <EmptyState
+              title="No columns available"
+              description="Example rows require at least one column in this relation."
+            />
+          ) : sampleViewMode === "json" ? (
+            <CodeBlock
+              language="json"
+              code={JSON.stringify(
+                sampleRows.map((r) => r.values),
+                null,
+                2
+              )}
+            />
+          ) : (
+            <div className="overflow-x-auto rounded-xl border border-border bg-surface shadow-xs">
+              <table className="w-full border-collapse text-left">
+                <thead>
+                  <tr className="border-b border-border bg-muted/40">
+                    <th className="px-4 py-2.5 font-mono text-[11px] font-semibold text-muted-foreground">
+                      #
+                    </th>
+                    {selectedTable.columns.map((col) => (
+                      <th
+                        key={col.name}
+                        className="px-4 py-2.5 whitespace-nowrap"
+                      >
+                        <div className="font-mono text-xs font-semibold text-foreground">
+                          {col.name}
+                        </div>
+                        <div className="font-mono text-[10px] font-normal text-muted-foreground">
+                          {col.dataType}
+                        </div>
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {sampleRows.map((row) => {
+                    const rowMap = new Map(Object.entries(row.values));
+                    return (
+                      <tr
+                        key={row.rowIndex}
+                        className="transition-colors hover:bg-muted/30"
+                      >
+                        <td className="px-4 py-2.5 font-mono text-xs text-muted-foreground tabular-nums">
+                          {row.rowIndex + 1}
+                        </td>
+                        {selectedTable.columns.map((col) => {
+                          const val = rowMap.get(col.name);
+                          return (
+                            <td
+                              key={col.name}
+                              className="max-w-[260px] truncate px-4 py-2.5 font-mono text-xs whitespace-nowrap"
+                            >
+                              {val === null || val === undefined ? (
+                                <span className="rounded border border-border bg-muted/60 px-1.5 py-0.5 text-[10px] text-muted-foreground">
+                                  NULL
+                                </span>
+                              ) : typeof val === "boolean" ? (
+                                <span
+                                  className={
+                                    val
+                                      ? "rounded bg-accent/12 px-1.5 py-0.5 text-[11px] font-medium text-accent"
+                                      : "rounded bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground"
+                                  }
+                                >
+                                  {String(val)}
+                                </span>
+                              ) : typeof val === "object" ? (
+                                <span className="text-foreground">
+                                  {JSON.stringify(val)}
+                                </span>
+                              ) : (
+                                <span className="text-foreground">
+                                  {String(val)}
+                                </span>
+                              )}
+                            </td>
+                          );
+                        })}
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
         </TabsContent>
 
         <TabsContent value="constraints" className="mt-3">

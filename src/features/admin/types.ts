@@ -69,10 +69,17 @@ export interface AdminAuditEntry {
   createdAt: string;
   actorUserId: string | null;
   actorEmail: string | null;
+  actorName: string | null;
+  actorRole: string | null;
   action: string;
   targetUserId: string | null;
+  targetUserEmail: string | null;
+  targetUserName: string | null;
   metadata: Record<string, string | number | boolean | null>;
+  ipAddress: string | null;
+  deviceName: string | null;
   ipHashPrefix: string | null;
+  userAgentHashPrefix: string | null;
 }
 
 export interface AdminAuditPage {

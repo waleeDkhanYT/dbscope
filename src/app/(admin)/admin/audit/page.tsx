@@ -1,149 +1,117 @@
-import {
-  DataTable,
-  PageHeader,
-  TypeBadge,
-  type DataTableColumn,
-} from "@/components/layout";
+import * as React from "react";
+import { PageHeader } from "@/components/layout";
+import { AdminPageSkeleton } from "@/features/admin/components/admin-page-skeleton";
+import { AuditFiltersBar } from "@/features/admin/components/audit-filters-bar";
+import { AuditLogTable } from "@/features/admin/components/audit-log-table";
 import { listAdminAuditLogs } from "@/features/admin/services";
-import type { AdminAuditEntry } from "@/features/admin/types";
 import { formatCount } from "@/lib/format";
 import { requireReadySuperAdmin } from "@/server/auth";
 
-export default async function AdminAuditPage({
+async function AdminAuditContent({
   searchParams,
 }: {
-  searchParams: Promise<{ action?: string; from?: string; to?: string }>;
+  searchParams: Promise<{
+    q?: string;
+    category?: string;
+    engine?: string;
+    status?: string;
+    from?: string;
+    to?: string;
+  }>;
 }) {
   await requireReadySuperAdmin();
   const params = await searchParams;
+  const qFilter = params.q?.trim() || "";
+  const categoryFilter =
+    params.category === "auth" ||
+    params.category === "inspector" ||
+    params.category === "admin"
+      ? params.category
+      : undefined;
+  const engineFilter =
+    params.engine === "postgres" || params.engine === "mongo"
+      ? params.engine
+      : undefined;
+  const statusFilter =
+    params.status === "success" || params.status === "failed"
+      ? params.status
+      : undefined;
+  const fromFilter = params.from?.trim() || "";
+  const toFilter = params.to?.trim() || "";
+
   const auditPage = await listAdminAuditLogs({
-    action: params.action?.trim() || undefined,
-    from: params.from?.trim() || undefined,
-    to: params.to?.trim() || undefined,
+    q: qFilter || undefined,
+    category: categoryFilter,
+    engine: engineFilter,
+    status: statusFilter,
+    from: fromFilter || undefined,
+    to: toFilter || undefined,
   });
 
-  const cols: DataTableColumn<AdminAuditEntry>[] = [
-    {
-      key: "time",
-      header: "Timestamp",
-      render: (r) => (
-        <span className="font-mono text-xs text-muted-foreground">
-          {r.createdAt.slice(0, 19).replace("T", " ")} UTC
-        </span>
-      ),
-    },
-    {
-      key: "actor",
-      header: "Actor",
-      render: (r) => (
-        <span className="font-mono text-xs">{r.actorEmail ?? "system"}</span>
-      ),
-    },
-    {
-      key: "action",
-      header: "Action",
-      render: (r) => <TypeBadge label={r.action} category="other" />,
-    },
-    {
-      key: "target",
-      header: "Target user",
-      render: (r) => (
-        <span className="font-mono text-xs text-muted-foreground">
-          {r.targetUserId ? `${r.targetUserId.slice(0, 8)}…` : "—"}
-        </span>
-      ),
-    },
-    {
-      key: "ip",
-      header: "IP hash",
-      render: (r) => (
-        <span className="font-mono text-xs text-muted-foreground">
-          {r.ipHashPrefix ? `${r.ipHashPrefix}…` : "—"}
-        </span>
-      ),
-    },
-    {
-      key: "meta",
-      header: "Metadata",
-      render: (r) => (
-        <span className="font-mono text-xs text-muted-foreground">
-          {Object.keys(r.metadata).length > 0
-            ? JSON.stringify(r.metadata)
-            : "—"}
-        </span>
-      ),
-    },
-  ];
-
   return (
-    <div className="space-y-6">
-      <PageHeader
-        title="Audit log"
-        description="Append-only security and administration log. Protected against updates and deletes at the database layer."
-      />
-
-      <div className="grid grid-cols-2 gap-3 sm:max-w-md">
-        <div className="rounded-[6px] border border-border bg-surface p-3">
-          <p className="text-xs text-muted-foreground">Login failures</p>
-          <p className="mt-1 font-mono text-base font-semibold tabular-nums">
+    <>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <div className="rounded-xl border border-border bg-surface p-5 shadow-xs">
+          <p className="text-xs font-medium text-muted-foreground">
+            Matched events
+          </p>
+          <p className="mt-1.5 font-mono text-2xl font-semibold tabular-nums text-foreground">
+            {formatCount(auditPage.entries.length)}
+          </p>
+        </div>
+        <div className="rounded-xl border border-border bg-surface p-5 shadow-xs">
+          <p className="text-xs font-medium text-muted-foreground">
+            Login failures
+          </p>
+          <p className="mt-1.5 font-mono text-2xl font-semibold tabular-nums text-foreground">
             {formatCount(auditPage.loginFailuresCount)}
           </p>
         </div>
-        <div className="rounded-[6px] border border-border bg-surface p-3">
-          <p className="text-xs text-muted-foreground">Login lockouts</p>
-          <p className="mt-1 font-mono text-base font-semibold tabular-nums">
+        <div className="rounded-xl border border-border bg-surface p-5 shadow-xs">
+          <p className="text-xs font-medium text-muted-foreground">
+            Login lockouts
+          </p>
+          <p className="mt-1.5 font-mono text-2xl font-semibold tabular-nums text-foreground">
             {formatCount(auditPage.loginLockoutsCount)}
           </p>
         </div>
       </div>
 
-      <form
-        method="GET"
-        className="flex flex-wrap items-end gap-2 rounded-[6px] border border-border bg-surface p-3 text-xs"
-      >
-        <label className="space-y-1">
-          <span className="block text-muted-foreground">Action</span>
-          <input
-            type="text"
-            name="action"
-            defaultValue={params.action ?? ""}
-            placeholder="admin.user.create"
-            className="h-7 rounded-[4px] border border-border bg-background px-2 font-mono text-xs text-foreground"
-          />
-        </label>
-        <label className="space-y-1">
-          <span className="block text-muted-foreground">From (ISO date)</span>
-          <input
-            type="date"
-            name="from"
-            defaultValue={params.from ?? ""}
-            className="h-7 rounded-[4px] border border-border bg-background px-2 font-mono text-xs text-foreground"
-          />
-        </label>
-        <label className="space-y-1">
-          <span className="block text-muted-foreground">To (ISO date)</span>
-          <input
-            type="date"
-            name="to"
-            defaultValue={params.to ?? ""}
-            className="h-7 rounded-[4px] border border-border bg-background px-2 font-mono text-xs text-foreground"
-          />
-        </label>
-        <button
-          type="submit"
-          className="h-7 cursor-pointer rounded-[4px] bg-accent px-3 text-xs font-medium text-accent-foreground hover:bg-accent/90"
-        >
-          Filter
-        </button>
-      </form>
-
-      <DataTable
-        columns={cols}
-        rows={auditPage.entries}
-        getRowKey={(r) => r.id}
-        emptyTitle="No audit entries"
-        emptyDescription="No audit entries matched the selected filters."
+      <AuditFiltersBar
+        initialQ={qFilter}
+        initialCategory={categoryFilter ?? ""}
+        initialEngine={engineFilter ?? ""}
+        initialStatus={statusFilter ?? ""}
+        initialFrom={fromFilter}
+        initialTo={toFilter}
       />
+
+      <AuditLogTable entries={auditPage.entries} />
+    </>
+  );
+}
+
+export default function AdminAuditPage({
+  searchParams,
+}: {
+  searchParams: Promise<{
+    q?: string;
+    category?: string;
+    engine?: string;
+    status?: string;
+    from?: string;
+    to?: string;
+  }>;
+}) {
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title="Audit log"
+        description="Append-only security and activity log recording authentication, introspection, and administration events."
+      />
+      <React.Suspense fallback={<AdminPageSkeleton />}>
+        <AdminAuditContent searchParams={searchParams} />
+      </React.Suspense>
     </div>
   );
 }

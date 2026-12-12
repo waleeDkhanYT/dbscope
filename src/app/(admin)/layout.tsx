@@ -1,9 +1,14 @@
 import * as React from "react";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { AppShell, type ThemePreference } from "@/components/layout";
+import {
+  AppShell,
+  UserAvatarMenu,
+  type ThemePreference,
+} from "@/components/layout";
+import { Skeleton } from "@/components/ui/skeleton";
+import { AdminPageSkeleton } from "@/features/admin/components/admin-page-skeleton";
 import { AdminSidebarNav } from "@/features/admin/components/admin-sidebar-nav";
-import { LogoutButton } from "@/features/auth/components/logout-button";
 import { AuthGuardError, requireReadySuperAdmin } from "@/server/auth";
 
 async function AdminLayoutGate({ children }: { children: React.ReactNode }) {
@@ -39,12 +44,12 @@ async function AdminLayoutGate({ children }: { children: React.ReactNode }) {
       initialTheme={initialTheme}
       sidebar={<AdminSidebarNav />}
       userMenu={
-        <div className="flex items-center gap-2">
-          <span className="hidden font-mono text-xs text-muted-foreground sm:inline">
-            {session.user.email}
-          </span>
-          <LogoutButton />
-        </div>
+        <UserAvatarMenu
+          name={session.user.name}
+          email={session.user.email}
+          role={session.user.role}
+          initialTheme={initialTheme}
+        />
       }
     >
       {children}
@@ -54,7 +59,22 @@ async function AdminLayoutGate({ children }: { children: React.ReactNode }) {
 
 export default function AdminGroupLayout({ children }: LayoutProps<"/">) {
   return (
-    <React.Suspense fallback={null}>
+    <React.Suspense
+      fallback={
+        <AppShell
+          sidebar={
+            <div className="space-y-2 p-4">
+              <Skeleton className="h-4 w-28 rounded" />
+              <Skeleton className="h-9 w-full rounded-lg" />
+              <Skeleton className="h-9 w-full rounded-lg" />
+              <Skeleton className="h-9 w-full rounded-lg" />
+            </div>
+          }
+        >
+          <AdminPageSkeleton />
+        </AppShell>
+      }
+    >
       <AdminLayoutGate>{children}</AdminLayoutGate>
     </React.Suspense>
   );

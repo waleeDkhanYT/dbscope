@@ -1,3 +1,4 @@
+import * as React from "react";
 import {
   DataTable,
   EngineBadge,
@@ -5,6 +6,7 @@ import {
   TypeBadge,
   type DataTableColumn,
 } from "@/components/layout";
+import { AdminPageSkeleton } from "@/features/admin/components/admin-page-skeleton";
 import { getAdminUsageSummary } from "@/features/admin/services";
 import type {
   UsageErrorBreakdown,
@@ -14,7 +16,7 @@ import type {
 import { formatCount, formatDurationMs } from "@/lib/format";
 import { requireReadySuperAdmin } from "@/server/auth";
 
-export default async function AdminUsagePage() {
+async function AdminUsageContent() {
   await requireReadySuperAdmin();
   const summary = await getAdminUsageSummary();
 
@@ -132,41 +134,40 @@ export default async function AdminUsagePage() {
   ];
 
   return (
-    <div className="space-y-6">
-      <PageHeader
-        title="Usage (last 14 days)"
-        description="Metadata-only introspection metrics. Target URIs, hostnames, and schema contents are never recorded."
-      />
-
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <div className="rounded-[6px] border border-border bg-surface p-3">
-          <p className="text-xs text-muted-foreground">Total runs</p>
-          <p className="mt-1 font-mono text-base font-semibold tabular-nums">
+    <>
+      <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+        <div className="rounded-xl border border-border bg-surface p-5 shadow-xs">
+          <p className="text-xs font-medium text-muted-foreground">
+            Total runs
+          </p>
+          <p className="mt-1.5 font-mono text-2xl font-semibold tabular-nums text-foreground">
             {formatCount(summary.totalRuns)}
           </p>
         </div>
-        <div className="rounded-[6px] border border-border bg-surface p-3">
-          <p className="text-xs text-muted-foreground">Success</p>
-          <p className="mt-1 font-mono text-base font-semibold tabular-nums">
+        <div className="rounded-xl border border-border bg-surface p-5 shadow-xs">
+          <p className="text-xs font-medium text-muted-foreground">Success</p>
+          <p className="mt-1.5 font-mono text-2xl font-semibold tabular-nums text-foreground">
             {formatCount(summary.successRuns)}
           </p>
         </div>
-        <div className="rounded-[6px] border border-border bg-surface p-3">
-          <p className="text-xs text-muted-foreground">Errors</p>
-          <p className="mt-1 font-mono text-base font-semibold tabular-nums">
+        <div className="rounded-xl border border-border bg-surface p-5 shadow-xs">
+          <p className="text-xs font-medium text-muted-foreground">Errors</p>
+          <p className="mt-1.5 font-mono text-2xl font-semibold tabular-nums text-foreground">
             {formatCount(summary.errorRuns)}
           </p>
         </div>
-        <div className="rounded-[6px] border border-border bg-surface p-3">
-          <p className="text-xs text-muted-foreground">Engine split</p>
-          <p className="mt-1 font-mono text-base font-semibold tabular-nums">
+        <div className="rounded-xl border border-border bg-surface p-5 shadow-xs">
+          <p className="text-xs font-medium text-muted-foreground">
+            Engine split
+          </p>
+          <p className="mt-1.5 font-mono text-xl font-semibold tabular-nums text-foreground">
             PG {summary.engineSplit.pg} / MDB {summary.engineSplit.mongo}
           </p>
         </div>
       </div>
 
       {/* Restrained monochrome SVG daily bar chart */}
-      <section className="rounded-[6px] border border-border bg-surface p-4">
+      <section className="rounded-xl border border-border bg-surface p-5 shadow-xs">
         <h2 className="text-xs font-semibold text-foreground">
           Introspections per day
         </h2>
@@ -267,6 +268,20 @@ export default async function AdminUsagePage() {
           emptyDescription="Introspection metadata events will appear here."
         />
       </section>
+    </>
+  );
+}
+
+export default function AdminUsagePage() {
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title="Usage (last 14 days)"
+        description="Metadata-only introspection metrics. Target URIs, hostnames, and schema contents are never recorded."
+      />
+      <React.Suspense fallback={<AdminPageSkeleton />}>
+        <AdminUsageContent />
+      </React.Suspense>
     </div>
   );
 }
