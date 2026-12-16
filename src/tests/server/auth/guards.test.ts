@@ -24,6 +24,7 @@ import {
 } from "@/server/auth/guards";
 
 function makeSession(overrides?: {
+  email?: string;
   role?: string;
   banned?: boolean;
   banExpires?: Date | null;
@@ -41,7 +42,7 @@ function makeSession(overrides?: {
     },
     user: {
       id: "user_1",
-      email: "user@example.com",
+      email: overrides?.email ?? "user@example.com",
       name: "Test User",
       emailVerified: true,
       createdAt: new Date(),
@@ -117,6 +118,18 @@ describe("auth guards", () => {
       statusCode: 403,
       code: "TWO_FACTOR_REQUIRED",
     });
+  });
+
+  it("requireReadyUser allows 2FA-exempt user@dbscope.com without 2FA", async () => {
+    getSessionMock.mockResolvedValue(
+      makeSession({
+        email: "user@dbscope.com",
+        mustChangePassword: false,
+        twoFactorEnabled: false,
+      })
+    );
+    const session = await requireReadyUser(new Headers());
+    expect(session.user.email).toBe("user@dbscope.com");
   });
 
   it("requireReadyUser succeeds when session, password, and 2FA are satisfied", async () => {

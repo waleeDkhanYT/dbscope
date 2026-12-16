@@ -3,7 +3,14 @@
 import * as React from "react";
 import Link from "next/link";
 import { Download, PanelLeft, Search, ShieldCheck } from "lucide-react";
-import { EngineBadge, ErrorState } from "@/components/layout";
+import {
+  EngineBadge,
+  ErrorState,
+  MongoIcon,
+  NeonIcon,
+  PostgresIcon,
+  SupabaseIcon,
+} from "@/components/layout";
 import { Button } from "@/components/ui/button";
 import { PasswordInput } from "@/components/ui/password-input";
 import {
@@ -123,7 +130,7 @@ export function InspectorWorkspace() {
             <div
               role="group"
               aria-label="Database engine"
-              className="inline-flex rounded-lg border border-border bg-muted/60 p-1"
+              className="grid w-full grid-cols-2 rounded-xl border border-border bg-muted/60 p-1 sm:inline-flex sm:w-auto"
             >
               <button
                 type="button"
@@ -133,14 +140,25 @@ export function InspectorWorkspace() {
                   conn.setEngine("postgres");
                 }}
                 className={cn(
-                  "flex cursor-pointer items-center gap-2 rounded-md px-3.5 py-1.5 text-xs font-semibold transition-all focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none",
+                  "flex cursor-pointer items-center justify-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold transition-all focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none",
                   conn.engine === "postgres"
                     ? "bg-surface text-foreground shadow-xs"
                     : "text-muted-foreground hover:text-foreground"
                 )}
               >
-                <EngineBadge engine="postgres" className="h-5 px-1.5" />
+                <PostgresIcon
+                  className={cn(
+                    "size-4",
+                    conn.engine === "postgres"
+                      ? "text-sky-600 dark:text-sky-400"
+                      : "text-muted-foreground"
+                  )}
+                />
                 <span>PostgreSQL</span>
+                <span className="hidden items-center gap-1 rounded border border-border bg-muted/60 px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground md:inline-flex">
+                  <NeonIcon className="size-3 text-teal-600 dark:text-teal-400" />
+                  <SupabaseIcon className="size-3 text-emerald-600 dark:text-emerald-400" />
+                </span>
               </button>
               <button
                 type="button"
@@ -150,13 +168,20 @@ export function InspectorWorkspace() {
                   conn.setEngine("mongo");
                 }}
                 className={cn(
-                  "flex cursor-pointer items-center gap-2 rounded-md px-3.5 py-1.5 text-xs font-semibold transition-all focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none",
+                  "flex cursor-pointer items-center justify-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold transition-all focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none",
                   conn.engine === "mongo"
                     ? "bg-surface text-foreground shadow-xs"
                     : "text-muted-foreground hover:text-foreground"
                 )}
               >
-                <EngineBadge engine="mongo" className="h-5 px-1.5" />
+                <MongoIcon
+                  className={cn(
+                    "size-4",
+                    conn.engine === "mongo"
+                      ? "text-emerald-600 dark:text-emerald-400"
+                      : "text-muted-foreground"
+                  )}
+                />
                 <span>MongoDB</span>
               </button>
             </div>
@@ -185,7 +210,7 @@ export function InspectorWorkspace() {
               hideLabel="Hide connection URI"
               placeholder={
                 conn.engine === "postgres"
-                  ? "postgresql://readonly_user:…@ep-….neon.tech/dbname?sslmode=require"
+                  ? "postgresql://readonly_user:…@ep-….neon.tech/dbname?sslmode=require  or  aws-0-….pooler.supabase.com:6543/postgres"
                   : "mongodb+srv://readonly_user:…@cluster.mongodb.net/dbname"
               }
               disabled={conn.isConnecting}
@@ -227,28 +252,51 @@ export function InspectorWorkspace() {
         ) : null}
 
         <div className="grid gap-4 lg:grid-cols-2">
-          <div className="rounded-xl border border-border bg-surface p-6 shadow-xs">
-            <div className="flex items-center gap-2.5">
-              <EngineBadge engine="postgres" />
-              <h2 className="text-base font-semibold text-foreground">
-                PostgreSQL introspection
-              </h2>
+          <div className="rounded-2xl border border-border bg-surface p-6 shadow-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5">
+                <span className="flex size-9 items-center justify-center rounded-xl bg-sky-500/10 text-sky-600 ring-1 ring-sky-500/20 dark:text-sky-400">
+                  <PostgresIcon className="size-4.5" />
+                </span>
+                <div>
+                  <h2 className="text-base font-semibold text-foreground">
+                    PostgreSQL introspection
+                  </h2>
+                  <p className="text-xs text-muted-foreground">
+                    Works with Neon &amp; Supabase
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <EngineBadge engine="neon" />
+                <EngineBadge engine="supabase" />
+              </div>
             </div>
-            <p className="mt-2.5 text-sm leading-relaxed text-muted-foreground">
+            <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
               Schemas, tables, views, materialized views, columns, PK/FK/CHECK
               constraints, indexes, triggers, RLS policies, interactive ERD
               graph, and SQL DDL / Drizzle / Prisma / TypeScript exports.
             </p>
           </div>
 
-          <div className="rounded-xl border border-border bg-surface p-6 shadow-xs">
-            <div className="flex items-center gap-2.5">
+          <div className="rounded-2xl border border-border bg-surface p-6 shadow-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5">
+                <span className="flex size-9 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-600 ring-1 ring-emerald-500/20 dark:text-emerald-400">
+                  <MongoIcon className="size-4.5" />
+                </span>
+                <div>
+                  <h2 className="text-base font-semibold text-foreground">
+                    MongoDB introspection
+                  </h2>
+                  <p className="text-xs text-muted-foreground">
+                    Atlas &amp; SRV clusters
+                  </p>
+                </div>
+              </div>
               <EngineBadge engine="mongo" />
-              <h2 className="text-base font-semibold text-foreground">
-                MongoDB introspection
-              </h2>
             </div>
-            <p className="mt-2.5 text-sm leading-relaxed text-muted-foreground">
+            <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
               Databases, collections, validators, indexes, estimated document
               counts, on-demand $sample field inference (types &amp; presence
               only), and TypeScript / Mongoose exports.

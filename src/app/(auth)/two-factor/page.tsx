@@ -25,6 +25,7 @@ async function TwoFactorGate() {
       banned: Boolean(session.user.banned),
       mustChangePassword: Boolean(session.user.mustChangePassword),
       twoFactorEnabled: Boolean(session.user.twoFactorEnabled),
+      email: session.user.email,
       role: session.user.role,
     });
     if (nextStep.redirectTo !== "/two-factor") {

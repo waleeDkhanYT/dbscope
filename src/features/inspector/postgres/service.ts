@@ -85,8 +85,7 @@ export async function introspectPostgres(params: {
 
   try {
     const addresses = await validatePostgresTarget(parsed.host, parsed.port);
-    const primaryAddress = addresses[0];
-    if (!primaryAddress) {
+    if (addresses.length === 0) {
       throw new Error("No validated IP address available.");
     }
 
@@ -94,7 +93,7 @@ export async function introspectPostgres(params: {
 
     const raw = await withReadOnlyPgClient(
       parsed,
-      primaryAddress,
+      addresses,
       async (client) => {
         const schemas = await runSection<RawSchemaRow>(
           client,

@@ -16,6 +16,10 @@ export function TwoFactorForm() {
   const [error, setError] = React.useState<string | null>(null);
   const [isPending, setIsPending] = React.useState(false);
 
+  React.useEffect(() => {
+    router.prefetch("/inspector");
+  }, [router]);
+
   const handleSubmit = React.useCallback(
     async (event: React.FormEvent<HTMLFormElement>) => {
       event.preventDefault();
@@ -49,19 +53,28 @@ export function TwoFactorForm() {
           return;
         }
 
-        const sessionResult = await authClient.getSession();
-        const user = sessionResult.data?.user;
+        const resultData = result.data as {
+          user?: {
+            banned?: boolean | null;
+            mustChangePassword?: boolean | null;
+            twoFactorEnabled?: boolean | null;
+            email?: string | null;
+            role?: string | null;
+          };
+        } | null;
+        const user =
+          resultData?.user ?? (await authClient.getSession()).data?.user;
         const nextStep = resolveAuthFlowStep({
           isAuthenticated: Boolean(user),
           hasTwoFactorChallenge: false,
           banned: Boolean(user?.banned),
           mustChangePassword: Boolean(user?.mustChangePassword),
           twoFactorEnabled: Boolean(user?.twoFactorEnabled),
+          email: user?.email,
           role: user?.role,
         });
 
         router.replace(nextStep.redirectTo);
-        router.refresh();
       } catch {
         setCode("");
         setError("Invalid verification code.");

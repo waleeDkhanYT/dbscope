@@ -18,11 +18,18 @@ function isConnectionTimeoutError(err: unknown): boolean {
   return typeof msg === "string" && msg.toLowerCase().includes("timeout");
 }
 
+function isAddressUnreachableError(err: unknown): boolean {
+  if (typeof err !== "object" || err === null) return false;
+  const code = Object.getOwnPropertyDescriptor(err, "code")?.value;
+  return code === "ENETUNREACH" || code === "EHOSTUNREACH";
+}
+
 export function buildClientConfig(
   parsed: ParsedPostgresConfig,
   resolved: ValidatedAddress,
   connectionTimeoutMillis: number
 ): ClientConfig {
+  const isTransactionPooler = parsed.port === 6543;
   return {
     host: resolved.address,
     port: parsed.port,
@@ -41,7 +48,9 @@ export function buildClientConfig(
     query_timeout: QUERY_TIMEOUT_MS,
     idle_in_transaction_session_timeout: IDLE_IN_TX_TIMEOUT_MS,
     application_name: "dbscope",
-    options: "-c default_transaction_read_only=on",
+    ...(isTransactionPooler
+      ? {}
+      : { options: "-c default_transaction_read_only=on" }),
   };
 }
 
@@ -60,20 +69,47 @@ async function connectOnce(
   }
 }
 
+async function connectWithFallback(
+  parsed: ParsedPostgresConfig,
+  addresses: ReadonlyArray<ValidatedAddress>,
+  timeoutMs: number
+): Promise<Client> {
+  let lastError: unknown;
+  for (const [i, addr] of addresses.entries()) {
+    try {
+      return await connectOnce(parsed, addr, timeoutMs);
+    } catch (err) {
+      lastError = err;
+      if (isAddressUnreachableError(err) && i + 1 < addresses.length) {
+        continue;
+      }
+      throw err;
+    }
+  }
+  throw lastError ?? new Error("No validated IP address available.");
+}
+
 export async function withReadOnlyPgClient<T>(
   parsed: ParsedPostgresConfig,
-  resolved: ValidatedAddress,
+  resolved: ValidatedAddress | ReadonlyArray<ValidatedAddress>,
   fn: (client: Client) => Promise<T>
 ): Promise<T> {
+  const candidates = Array.isArray(resolved) ? resolved : [resolved];
+  // Prefer IPv4 first when both A and AAAA records exist for dual-stack compatibility.
+  const ordered = [
+    ...candidates.filter((a) => a.family === 4),
+    ...candidates.filter((a) => a.family !== 4),
+  ];
+
   let client: Client;
   try {
-    client = await connectOnce(parsed, resolved, INITIAL_CONNECT_TIMEOUT_MS);
+    client = await connectWithFallback(parsed, ordered, INITIAL_CONNECT_TIMEOUT_MS);
   } catch (err) {
-    // Allow one retry with a longer timeout for Neon scale-to-zero cold starts.
+    // Allow one retry with a longer timeout for scale-to-zero cold starts.
     if (!isConnectionTimeoutError(err)) {
       throw err;
     }
-    client = await connectOnce(parsed, resolved, RETRY_CONNECT_TIMEOUT_MS);
+    client = await connectWithFallback(parsed, ordered, RETRY_CONNECT_TIMEOUT_MS);
   }
 
   try {

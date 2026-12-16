@@ -19,6 +19,23 @@ interface TreeEntry {
   selection: PgSelection;
 }
 
+const MANAGED_SCHEMAS = new Set([
+  "auth",
+  "storage",
+  "realtime",
+  "supabase_functions",
+  "supabase_migrations",
+  "extensions",
+  "vault",
+  "pgsodium",
+  "pgsodium_masks",
+  "graphql",
+  "graphql_public",
+  "net",
+  "pgbouncer",
+  "cron",
+]);
+
 function kindShortLabel(kind: PgTable["kind"]): string {
   switch (kind) {
     case "table":
@@ -42,6 +59,7 @@ export function PgSidebarTree({
   onSelect: (next: PgSelection) => void;
 }) {
   const [filter, setFilter] = React.useState("");
+  const [showManaged, setShowManaged] = React.useState(false);
   const [collapsedSchemas, setCollapsedSchemas] = React.useState<Set<string>>(
     () => new Set()
   );
@@ -54,7 +72,11 @@ export function PgSidebarTree({
         ...snapshot.schemas.map((s) => s.name),
         ...snapshot.tables.map((t) => t.schema),
       ])
-    ).sort((a, b) => a.localeCompare(b));
+    ).sort((a, b) => {
+      if (a === "public") return -1;
+      if (b === "public") return 1;
+      return a.localeCompare(b);
+    });
 
     return schemaNames.map((schemaName) => {
       const tables = snapshot.tables.filter(
@@ -69,9 +91,24 @@ export function PgSidebarTree({
           e.schema === schemaName &&
           (!normalizedFilter || e.name.toLowerCase().includes(normalizedFilter))
       );
-      return { schemaName, tables, enums };
+      return {
+        schemaName,
+        isManaged: MANAGED_SCHEMAS.has(schemaName),
+        tables,
+        enums,
+      };
     });
   }, [normalizedFilter, snapshot.enums, snapshot.schemas, snapshot.tables]);
+
+  const userSchemas = React.useMemo(
+    () => groupedSchemas.filter((g) => !g.isManaged),
+    [groupedSchemas]
+  );
+  const managedSchemas = React.useMemo(
+    () => groupedSchemas.filter((g) => g.isManaged),
+    [groupedSchemas]
+  );
+  const managedExpanded = showManaged || normalizedFilter.length > 0;
 
   const flatEntries = React.useMemo<TreeEntry[]>(() => {
     const items: TreeEntry[] = [
@@ -211,7 +248,7 @@ export function PgSidebarTree({
           </button>
         </div>
 
-        {groupedSchemas.map((group) => {
+        {userSchemas.map((group) => {
           const isCollapsed = collapsedSchemas.has(group.schemaName);
           return (
             <div key={group.schemaName} className="mb-2">
@@ -277,6 +314,88 @@ export function PgSidebarTree({
             </div>
           );
         })}
+
+        {managedSchemas.length > 0 ? (
+          <div className="mt-3 border-t border-border pt-2.5">
+            <button
+              type="button"
+              aria-expanded={managedExpanded}
+              onClick={() => setShowManaged((prev) => !prev)}
+              className="flex w-full cursor-pointer items-center gap-1 rounded-[4px] px-1.5 py-1 text-left text-[11px] font-semibold tracking-wide text-muted-foreground uppercase hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
+            >
+              {managedExpanded ? (
+                <ChevronDown className="size-3.5 shrink-0" aria-hidden="true" />
+              ) : (
+                <ChevronRight className="size-3.5 shrink-0" aria-hidden="true" />
+              )}
+              <span>Managed schemas</span>
+              <span className="ml-auto font-mono text-[11px] font-normal tabular-nums">
+                {managedSchemas.length}
+              </span>
+            </button>
+
+            {managedExpanded ? (
+              <div className="mt-1 space-y-1.5">
+                {managedSchemas.map((group) => {
+                  const isCollapsed = collapsedSchemas.has(group.schemaName);
+                  return (
+                    <div key={group.schemaName} className="mb-1">
+                      <button
+                        type="button"
+                        aria-expanded={!isCollapsed}
+                        onClick={() => toggleSchema(group.schemaName)}
+                        className="flex w-full cursor-pointer items-center gap-1 rounded-[4px] px-1.5 py-1 text-left font-mono text-xs font-semibold text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
+                      >
+                        {isCollapsed ? (
+                          <ChevronRight className="size-3.5 shrink-0" aria-hidden="true" />
+                        ) : (
+                          <ChevronDown className="size-3.5 shrink-0" aria-hidden="true" />
+                        )}
+                        <span className="truncate">{group.schemaName}</span>
+                        <span className="ml-auto text-[11px] font-normal tabular-nums">
+                          {group.tables.length}
+                        </span>
+                      </button>
+
+                      {!isCollapsed ? (
+                        <div role="group" className="mt-0.5 space-y-0.5 pl-3">
+                          {group.tables.map((t) => {
+                            const tableId = `${t.schema}.${t.name}`;
+                            const isSelected =
+                              selection.kind === "table" &&
+                              selection.tableId === tableId;
+                            return (
+                              <button
+                                key={tableId}
+                                type="button"
+                                role="treeitem"
+                                aria-selected={isSelected}
+                                onClick={() =>
+                                  onSelect({ kind: "table", tableId })
+                                }
+                                className={cn(
+                                  "flex w-full cursor-pointer items-center justify-between gap-2 rounded-[4px] px-2 py-1 text-left font-mono text-xs transition-colors focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none",
+                                  isSelected
+                                    ? "bg-accent/15 font-medium text-accent"
+                                    : "text-foreground hover:bg-muted"
+                                )}
+                              >
+                                <span className="truncate">{t.name}</span>
+                                <span className="shrink-0 text-[10px] uppercase text-muted-foreground">
+                                  {kindShortLabel(t.kind)}
+                                </span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      ) : null}
+                    </div>
+                  );
+                })}
+              </div>
+            ) : null}
+          </div>
+        ) : null}
       </div>
     </div>
   );

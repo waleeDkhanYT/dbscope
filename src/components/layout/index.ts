@@ -12,8 +12,14 @@ export {
 } from "./data-table";
 export { EmptyState, type EmptyStateProps } from "./empty-state";
 export {
+  DatabaseEngineIcon,
   EngineBadge,
+  MongoIcon,
+  NeonIcon,
+  PostgresIcon,
+  SupabaseIcon,
   type DatabaseEngine,
+  type DatabaseProvider,
   type EngineBadgeProps,
 } from "./engine-badge";
 export { ErrorState, type ErrorStateProps } from "./error-state";
