@@ -16,6 +16,7 @@ async function LoginGate() {
       banned: Boolean(session.user.banned),
       mustChangePassword: Boolean(session.user.mustChangePassword),
       twoFactorEnabled: Boolean(session.user.twoFactorEnabled),
+      email: session.user.email,
       role: session.user.role,
     });
     if (nextStep.redirectTo !== "/login") {
@@ -33,10 +34,9 @@ async function LoginGate() {
         <div className="mx-auto w-full max-w-lg space-y-5 lg:space-y-6">
           <div className="flex flex-wrap items-center gap-2">
             <EngineBadge engine="postgres" />
+            <EngineBadge engine="neon" />
+            <EngineBadge engine="supabase" />
             <EngineBadge engine="mongo" />
-            <span className="rounded-full border border-border bg-background px-3 py-0.5 text-xs font-medium text-muted-foreground">
-              Zero-persistence inspector
-            </span>
           </div>
 
           <div className="space-y-2">

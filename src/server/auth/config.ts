@@ -1,4 +1,5 @@
 import { createHmac } from "node:crypto";
+import { after } from "next/server";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { APIError, createAuthMiddleware, getIP } from "better-auth/api";
@@ -32,6 +33,16 @@ function hashAuditValue(domain: string, value: string): string {
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function runInBackground(task: () => Promise<void>): void {
+  try {
+    after(async () => {
+      await task().catch(() => {});
+    });
+  } catch {
+    void task().catch(() => {});
+  }
 }
 
 export const auth = betterAuth({
@@ -70,6 +81,10 @@ export const auth = betterAuth({
     expiresIn: SESSION_EXPIRES_IN_SECONDS,
     updateAge: SESSION_UPDATE_AGE_SECONDS,
     storeSessionInDatabase: true,
+    cookieCache: {
+      enabled: true,
+      maxAge: 60, // 60s signed cache eliminates redundant session DB/Redis hits during redirects
+    },
   },
   rateLimit: {
     enabled: true,
@@ -207,25 +222,26 @@ export const auth = betterAuth({
 
         if (!succeeded) {
           if (attempt?.email) {
-            await recordFailedLogin(attempt.ip, attempt.email);
-            await db
-              .insert(schema.auditLog)
-              .values({
-                actorUserId: null,
-                action: "auth.login.failed",
-                targetUserId: null,
-                metadata: {
-                  emailHashPrefix: hashAuditValue("email", attempt.email).slice(
-                    0,
-                    8
-                  ),
-                  ip: attempt.ip,
-                  device: deviceName,
-                },
-                ipHash: hashAuditValue("ip", attempt.ip),
-                userAgentHash,
-              })
-              .catch(() => {});
+            runInBackground(async () => {
+              await Promise.all([
+                recordFailedLogin(attempt.ip, attempt.email),
+                db.insert(schema.auditLog).values({
+                  actorUserId: null,
+                  action: "auth.login.failed",
+                  targetUserId: null,
+                  metadata: {
+                    emailHashPrefix: hashAuditValue("email", attempt.email).slice(
+                      0,
+                      8
+                    ),
+                    ip: attempt.ip,
+                    device: deviceName,
+                  },
+                  ipHash: hashAuditValue("ip", attempt.ip),
+                  userAgentHash,
+                }),
+              ]);
+            });
           }
           const elapsed = attempt ? Date.now() - attempt.startedAt : 0;
           if (elapsed < MIN_FAILED_SIGNIN_MS) {
@@ -234,10 +250,6 @@ export const auth = betterAuth({
           throw new APIError("UNAUTHORIZED", {
             message: "Invalid credentials",
           });
-        }
-
-        if (attempt?.email) {
-          await clearFailedLogins(attempt.ip, attempt.email);
         }
 
         const newSessionUserId =
@@ -251,21 +263,25 @@ export const auth = betterAuth({
             ? Boolean((returned as { twoFactorRedirect?: boolean }).twoFactorRedirect)
             : false;
 
-        await db
-          .insert(schema.auditLog)
-          .values({
-            actorUserId: newSessionUserId,
-            action: "auth.login.success",
-            targetUserId: newSessionUserId,
-            metadata: {
-              twoFactorChallenge: twoFactorRedirect,
-              ip: clientIp,
-              device: deviceName,
-            },
-            ipHash,
-            userAgentHash,
-          })
-          .catch(() => {});
+        runInBackground(async () => {
+          await Promise.all([
+            attempt?.email
+              ? clearFailedLogins(attempt.ip, attempt.email)
+              : Promise.resolve(),
+            db.insert(schema.auditLog).values({
+              actorUserId: newSessionUserId,
+              action: "auth.login.success",
+              targetUserId: newSessionUserId,
+              metadata: {
+                twoFactorChallenge: twoFactorRedirect,
+                ip: clientIp,
+                device: deviceName,
+              },
+              ipHash,
+              userAgentHash,
+            }),
+          ]);
+        });
       }
 
       if (ctx.path === "/change-password") {
@@ -285,9 +301,8 @@ export const auth = betterAuth({
             session: rotatedSession,
             user: updatedUser,
           });
-          await db
-            .insert(schema.auditLog)
-            .values({
+          runInBackground(() =>
+            db.insert(schema.auditLog).values({
               actorUserId: userId,
               action: "auth.password.changed",
               targetUserId: userId,
@@ -299,8 +314,8 @@ export const auth = betterAuth({
               },
               ipHash,
               userAgentHash,
-            })
-            .catch(() => {});
+            }).then(() => undefined)
+          );
         }
       }
 
@@ -312,9 +327,8 @@ export const auth = betterAuth({
           ctx.context.newSession?.user?.id ??
           ctx.context.session?.user?.id ??
           null;
-        await db
-          .insert(schema.auditLog)
-          .values({
+        runInBackground(() =>
+          db.insert(schema.auditLog).values({
             actorUserId: actorId,
             action: succeeded
               ? "auth.two_factor.verified"
@@ -330,53 +344,50 @@ export const auth = betterAuth({
             },
             ipHash,
             userAgentHash,
-          })
-          .catch(() => {});
+          }).then(() => undefined)
+        );
       }
 
       if (ctx.path === "/two-factor/enable" && succeeded) {
         const actorId = ctx.context.session?.user?.id ?? null;
-        await db
-          .insert(schema.auditLog)
-          .values({
+        runInBackground(() =>
+          db.insert(schema.auditLog).values({
             actorUserId: actorId,
             action: "auth.two_factor.enabled",
             targetUserId: actorId,
             metadata: { ip: clientIp, device: deviceName },
             ipHash,
             userAgentHash,
-          })
-          .catch(() => {});
+          }).then(() => undefined)
+        );
       }
 
       if (ctx.path === "/two-factor/disable" && succeeded) {
         const actorId = ctx.context.session?.user?.id ?? null;
-        await db
-          .insert(schema.auditLog)
-          .values({
+        runInBackground(() =>
+          db.insert(schema.auditLog).values({
             actorUserId: actorId,
             action: "auth.two_factor.disabled",
             targetUserId: actorId,
             metadata: { ip: clientIp, device: deviceName },
             ipHash,
             userAgentHash,
-          })
-          .catch(() => {});
+          }).then(() => undefined)
+        );
       }
 
       if (ctx.path === "/sign-out" && succeeded) {
         const actorId = ctx.context.session?.user?.id ?? null;
-        await db
-          .insert(schema.auditLog)
-          .values({
+        runInBackground(() =>
+          db.insert(schema.auditLog).values({
             actorUserId: actorId,
             action: "auth.logout",
             targetUserId: actorId,
             metadata: { ip: clientIp, device: deviceName },
             ipHash,
             userAgentHash,
-          })
-          .catch(() => {});
+          }).then(() => undefined)
+        );
       }
     }),
   },

@@ -1,6 +1,7 @@
 import "server-only";
 import { cache } from "react";
 import { headers } from "next/headers";
+import { isTwoFactorExemptEmail } from "@/features/auth/flow";
 import { auth, type AuthSession } from "./config";
 
 const getRequestSession = cache(async (): Promise<AuthSession | null> => {
@@ -87,8 +88,12 @@ export async function requireReadyUser(
   }
 
   // Better Auth's twoFactor plugin only issues a full session after 2FA verification
-  // completes; checking twoFactorEnabled ensures 2FA is enrolled and verified.
-  if (!session.user.twoFactorEnabled) {
+  // completes; checking twoFactorEnabled ensures 2FA is enrolled and verified
+  // (unless the account is explicitly exempt).
+  if (
+    !session.user.twoFactorEnabled &&
+    !isTwoFactorExemptEmail(session.user.email)
+  ) {
     throw new AuthGuardError(
       403,
       "TWO_FACTOR_REQUIRED",

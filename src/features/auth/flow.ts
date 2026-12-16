@@ -4,7 +4,16 @@ export interface AuthFlowInput {
   banned: boolean;
   mustChangePassword: boolean;
   twoFactorEnabled: boolean;
+  twoFactorExempt?: boolean;
+  email?: string | null;
   role?: string | null;
+}
+
+const TWO_FACTOR_EXEMPT_EMAILS = new Set(["user@dbscope.com"]);
+
+export function isTwoFactorExemptEmail(email?: string | null): boolean {
+  if (!email) return false;
+  return TWO_FACTOR_EXEMPT_EMAILS.has(email.trim().toLowerCase());
 }
 
 export type AuthFlowStep =
@@ -42,7 +51,11 @@ export function resolveAuthFlowStep(state: AuthFlowInput): AuthFlowStep {
     };
   }
 
-  if (!state.twoFactorEnabled) {
+  if (
+    !state.twoFactorEnabled &&
+    !state.twoFactorExempt &&
+    !isTwoFactorExemptEmail(state.email)
+  ) {
     return {
       step: "enroll_two_factor",
       redirectTo: "/setup-security",

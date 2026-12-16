@@ -24,6 +24,31 @@ describe("parsePostgresUri", () => {
     });
   });
 
+  it("parses Supabase direct and Supavisor pooler URIs with dotted project-ref usernames", () => {
+    const poolerCfg = parsePostgresUri(
+      `postgresql://dbscope_readonly.abcdefghijklmnop:${encodeURIComponent(SECRET_PASSWORD)}@aws-0-us-east-1.pooler.supabase.com:6543/postgres?sslmode=require`
+    );
+
+    expect(poolerCfg).toEqual({
+      engine: "postgres",
+      host: "aws-0-us-east-1.pooler.supabase.com",
+      port: 6543,
+      database: "postgres",
+      user: "dbscope_readonly.abcdefghijklmnop",
+      password: SECRET_PASSWORD,
+      sslmode: "require",
+      rejectUnauthorized: true,
+      connectTimeoutSeconds: 10,
+    });
+
+    const directCfg = parsePostgresUri(
+      `postgresql://postgres:${encodeURIComponent(SECRET_PASSWORD)}@db.abcdefghijklmnop.supabase.co:5432/postgres`
+    );
+
+    expect(directCfg.host).toBe("db.abcdefghijklmnop.supabase.co");
+    expect(directCfg.port).toBe(5432);
+  });
+
   const pgAttackVectors: ReadonlyArray<[string, string]> = [
     ["http-style userinfo without password", "postgres://a@evil.com/db"],
     [

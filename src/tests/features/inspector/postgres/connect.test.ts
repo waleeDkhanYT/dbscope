@@ -30,4 +30,31 @@ describe("postgres connector IP pinning and TLS fail-closed config", () => {
     expect(cfg.query_timeout).toBe(12000);
     expect(cfg.idle_in_transaction_session_timeout).toBe(5000);
   });
+
+  it("omits startup options for Supavisor transaction pooler port 6543 while preserving TLS SNI", () => {
+    const cfg = buildClientConfig(
+      {
+        engine: "postgres",
+        host: "aws-0-us-east-1.pooler.supabase.com",
+        port: 6543,
+        database: "postgres",
+        user: "dbscope_readonly.projref123",
+        password: "secret",
+        sslmode: "require",
+        rejectUnauthorized: true,
+        connectTimeoutSeconds: 10,
+      },
+      { address: "44.200.10.20", family: 4 },
+      8000
+    );
+
+    expect(cfg.host).toBe("44.200.10.20");
+    expect(cfg.port).toBe(6543);
+    expect(cfg.user).toBe("dbscope_readonly.projref123");
+    expect(cfg.ssl).toEqual({
+      rejectUnauthorized: true,
+      servername: "aws-0-us-east-1.pooler.supabase.com",
+    });
+    expect(cfg.options).toBeUndefined();
+  });
 });

@@ -33,7 +33,7 @@ describe("env ALLOW_PRIVATE_HOSTS_FOR_DEV production lock", () => {
 
     const { env } = await import("@/env");
     expect(env.ALLOW_PRIVATE_HOSTS_FOR_DEV).toBe(false);
-    expect(env.ALLOWED_PG_PORTS).toEqual([5432]);
+    expect(env.ALLOWED_PG_PORTS).toEqual([5432, 6543]);
     expect(env.ALLOWED_MONGO_PORTS).toEqual([27017]);
   });
 

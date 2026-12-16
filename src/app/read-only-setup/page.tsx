@@ -60,11 +60,17 @@ export default function ReadOnlySetupPage() {
 
       <div className="grid gap-6 lg:grid-cols-2">
         <section className="space-y-3 rounded-2xl border border-border bg-surface p-6 shadow-xs">
-          <div className="flex items-center gap-2.5">
-            <EngineBadge engine="postgres" />
-            <h2 className="text-base font-semibold text-foreground">
-              PostgreSQL (Neon / standard Postgres)
-            </h2>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5">
+              <EngineBadge engine="postgres" />
+              <h2 className="text-base font-semibold text-foreground">
+                PostgreSQL
+              </h2>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <EngineBadge engine="neon" />
+              <EngineBadge engine="supabase" />
+            </div>
           </div>
           <p className="text-sm text-muted-foreground">
             Example snippet to adapt. Grants login, connect, schema usage, and
@@ -72,6 +78,26 @@ export default function ReadOnlySetupPage() {
             read-only.
           </p>
           <CodeBlock language="sql" code={PG_READONLY_SNIPPET} />
+          <div className="rounded-xl border border-border bg-muted/40 p-4 text-xs text-muted-foreground">
+            <p className="font-semibold text-foreground">
+              Supabase connection &amp; Supavisor pooler note
+            </p>
+            <p className="mt-1 leading-relaxed">
+              Run the SQL snippet in the Supabase SQL Editor, then copy the{" "}
+              <span className="font-mono text-foreground">
+                Session Pooler (port 5432)
+              </span>{" "}
+              or{" "}
+              <span className="font-mono text-foreground">
+                Transaction Pooler (port 6543)
+              </span>{" "}
+              URI (using{" "}
+              <span className="font-mono text-foreground">
+                dbscope_readonly.&lt;project-ref&gt;
+              </span>{" "}
+              as the username) for reliable IPv4/IPv6 connectivity.
+            </p>
+          </div>
         </section>
 
         <section className="space-y-3 rounded-2xl border border-border bg-surface p-6 shadow-xs">

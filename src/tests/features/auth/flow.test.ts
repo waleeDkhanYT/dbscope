@@ -70,6 +70,20 @@ describe("resolveAuthFlowStep", () => {
     });
   });
 
+  it("allows 2FA-exempt user@dbscope.com into /inspector without 2FA", () => {
+    expect(
+      resolveAuthFlowStep({
+        isAuthenticated: true,
+        hasTwoFactorChallenge: false,
+        banned: false,
+        mustChangePassword: false,
+        twoFactorEnabled: false,
+        email: "user@dbscope.com",
+        role: "user",
+      })
+    ).toEqual({ step: "ready", redirectTo: "/inspector" });
+  });
+
   it("allows ready users into /inspector and ready super_admin into /admin", () => {
     expect(
       resolveAuthFlowStep({

@@ -35,9 +35,11 @@ export const env = createEnv({
     AUDIT_HASH_PEPPER: z.string().min(32),
     UPSTASH_REDIS_REST_URL: z.url(),
     UPSTASH_REDIS_REST_TOKEN: z.string().min(1),
-    ALLOWED_PG_HOST_SUFFIXES: commaSeparatedSuffixes(".neon.tech"),
+    ALLOWED_PG_HOST_SUFFIXES: commaSeparatedSuffixes(
+      ".neon.tech,.supabase.co,.pooler.supabase.com"
+    ),
     ALLOWED_MONGO_HOST_SUFFIXES: commaSeparatedSuffixes(".mongodb.net"),
-    ALLOWED_PG_PORTS: commaSeparatedPorts("5432"),
+    ALLOWED_PG_PORTS: commaSeparatedPorts("5432,6543"),
     ALLOWED_MONGO_PORTS: commaSeparatedPorts("27017"),
     ALLOW_PRIVATE_HOSTS_FOR_DEV: z
       .enum(["true", "false"])
